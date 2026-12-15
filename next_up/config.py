@@ -17,6 +17,6 @@ MY_SERVICES = [
 # How many titles the tap grid shows in each round.
 GRID_SIZE = 24
 
-# How many of your loved and liked titles to ask TMDB about per round.
-# More gives a wider mix but makes each round slower to load.
+# How many of your loved and liked titles steer each round. When you have
+# more than this, a different random set is picked each round.
 MAX_TASTE_DRIVERS = 12
