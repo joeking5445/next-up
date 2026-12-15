@@ -1,9 +1,10 @@
 """Tests for choosing the tap grid. Uses a fake TMDB, so no internet."""
 
+import random
 import unittest
 
 from next_up import db
-from next_up.candidates import build_grid, mix
+from next_up.candidates import build_grid, choose_drivers, mix
 from next_up.seeds import SEED_TITLES
 from tests.fakes import FakeTmdb, show
 
@@ -33,11 +34,42 @@ class MixTest(unittest.TestCase):
         self.assertEqual(mix([], set(), 10), [])
 
 
+def taste(n_loved, n_liked):
+    loved = [{**show(n), "rating": "loved"} for n in range(n_loved)]
+    liked = [{**show(100 + n), "rating": "liked"} for n in range(n_liked)]
+    return loved + liked
+
+
+class ChooseDriversTest(unittest.TestCase):
+    def test_everything_when_under_the_limit(self):
+        self.assertEqual(len(choose_drivers(taste(3, 2), 12)), 5)
+
+    def test_never_more_than_the_limit(self):
+        self.assertEqual(len(choose_drivers(taste(20, 20), 12)), 12)
+
+    def test_loved_titles_come_before_liked(self):
+        drivers = choose_drivers(taste(15, 10), 12)
+        self.assertTrue(all(d["rating"] == "loved" for d in drivers))
+
+    def test_liked_titles_fill_the_rest(self):
+        drivers = choose_drivers(taste(3, 20), 12)
+        self.assertEqual([d["rating"] for d in drivers].count("loved"), 3)
+        self.assertEqual(len(drivers), 12)
+
+    def test_every_loved_title_gets_a_turn(self):
+        rng = random.Random(1)
+        picked = set()
+        for _ in range(50):
+            picked |= {d["tmdb_id"] for d in choose_drivers(taste(20, 0), 12, rng)}
+        self.assertEqual(picked, set(range(20)))
+
+
 class BuildGridTest(unittest.TestCase):
     def setUp(self):
         self.conn = db.connect(":memory:")
-        first_seed = SEED_TITLES[0]["title"]
-        self.client = FakeTmdb({first_seed: [show(1), show(2), show(3)]})
+        # Every seed gets the same recommendations, so the test doesn't
+        # depend on which seeds are picked to steer the round.
+        self.client = FakeTmdb({s["title"]: [show(1), show(2), show(3)] for s in SEED_TITLES})
 
     def test_seeds_are_saved_as_ratings(self):
         build_grid(self.conn, self.client)
