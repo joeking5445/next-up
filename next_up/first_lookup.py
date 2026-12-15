@@ -6,6 +6,7 @@ Run it:
 
 import os
 import sys
+import urllib.error
 
 from next_up.omdb import extract_scores, fetch_title
 
@@ -24,7 +25,14 @@ def main():
         return 1
 
     title = " ".join(sys.argv[1:]) or "Breaking Bad"
-    record = fetch_title(title, api_key)
+    try:
+        record = fetch_title(title, api_key)
+    except urllib.error.HTTPError as error:
+        if error.code == 401:
+            print("OMDb rejected the key. Check that OMDB_API_KEY holds your OMDb key and that it's activated.")
+        else:
+            print(f"OMDb returned an error ({error.code}). Try again in a few minutes.")
+        return 1
     if record.get("Response") == "False":
         print(f"OMDb couldn't find '{title}': {record.get('Error')}")
         return 1

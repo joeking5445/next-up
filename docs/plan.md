@@ -1,17 +1,19 @@
 # Build plan
 
+**The goal: one app, two jobs, on laptop and phone.** Build my taste profile, and get tonight's picks. Both live in the deployed app and share one database, so a rating on the phone shows up on the laptop. Rating a pick after watching it feeds the same profile.
+
 Five phases. Each one ships as its own pull request and includes one small change I make myself, so I understand what the code does.
 
 | Phase | What ships | My change | What I can explain afterward |
 |---|---|---|---|
 | 1. Setup | Repo, secrets guard, first score lookup, tests | Get the API keys, store them as secrets, run the lookup | What an API key is and why it never goes in a public repo |
 | 2. Taste builder | Tap grid and ratings, saved | Add five titles to `next_up/seeds.py` | Where ratings are saved and what one looks like |
-| 3. Catalog sync | Nightly new, leaving and scores for my services | Change `MY_SERVICES` or the sync time | Why the app syncs nightly instead of asking live |
-| 4. Picks and deploy | Ranked picks, live behind a password | Change the scoring weights and watch the ranking move | The ranking formula in one sentence |
+| 3. Catalog sync | Popular, new and leaving titles for my services, with scores. Run by hand for now | Add or remove a service in `MY_SERVICES` | Why the app saves a copy instead of asking live every time |
+| 4. Picks and deploy | Ranked picks plus the taste builder, both live behind a password, with the sync running nightly | Change the scoring weights and watch the ranking move | The ranking formula in one sentence |
 | 5. Feedback | Ratings after watching, weekly hit rate, two-viewer mode | Read the hit rate and decide one change | How I know whether the picks are good |
 
 ## Open questions
 
-- Does OMDb have Rotten Tomatoes scores for enough TV series? Phase 1 checks this. If not, we look for another source for TV critic scores.
+- Does OMDb have Rotten Tomatoes scores for enough TV series? Breaking Bad has one (96%). The phase 3 sync report shows how many titles on each service have one.
 - Is the Rotten Tomatoes audience score worth a paid source?
-- Watchmode's real free limit, confirmed at signup.
+- Watchmode's free plan: 2,500 requests a month, and only the next 10 departures for "may leave soon" (paid plans get the full calendar).

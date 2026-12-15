@@ -18,3 +18,31 @@ class FakeTmdb:
 
 def show(tmdb_id, name=None, kind="tv"):
     return {"kind": kind, "tmdb_id": tmdb_id, "title": name or f"Show {tmdb_id}", "year": "2020", "poster_url": None}
+
+
+class FakeWatchmode:
+    """Stand-in for WatchmodeClient. Answers come from plain dictionaries."""
+
+    def __init__(self, titles_by_service=None, releases=None, leaving=None):
+        self.titles_by_service = titles_by_service or {}
+        self._releases = releases or []
+        self._leaving = leaving or []
+        self.requests_made = 0
+
+    def list_titles(self, source_id, region, limit):
+        self.requests_made += 1
+        return {"titles": self.titles_by_service.get(source_id, [])[:limit]}
+
+    def releases(self):
+        self.requests_made += 1
+        return {"releases": self._releases}
+
+    def leaving(self, region):
+        self.requests_made += 1
+        return {"leaving_dates": self._leaving}
+
+
+def wm_title(n, kind="tv", imdb=True):
+    """One title the way Watchmode's list-titles sends it."""
+    return {"id": 5000 + n, "title": f"Title {n}", "year": 2020, "imdb_id": f"tt{n:07d}" if imdb else None,
+            "tmdb_id": n, "tmdb_type": kind, "type": "tv_series" if kind == "tv" else "movie"}

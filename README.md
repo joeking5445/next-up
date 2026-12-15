@@ -4,7 +4,9 @@
 
 Next Up recommends TV shows and movies that are streaming right now on my services, ranked by what critics and audiences think and by how well they match my taste. It can also find picks that work for two viewers at once.
 
-> Status: **Phase 2 of 5.** A taste builder that runs in your browser: tap what you've watched, rate it, and each round gets closer to your taste. See the [plan](docs/plan.md).
+One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
+
+> Status: **Phase 3 of 5.** A taste builder that runs in your browser, plus a sync that saves what's popular, new and leaving on my services, with scores. See the [plan](docs/plan.md).
 
 ---
 
@@ -75,6 +77,25 @@ Your ratings are saved in a local database file, `next_up.db`, which stays out o
 
 **Your change for this phase:** add five titles to `next_up/seeds.py`, restart the app, and see how the grid shifts.
 
+## Sync your services (phase 3)
+
+1. Get a free Watchmode API key at [api.watchmode.com](https://api.watchmode.com/) and add it as a Codespaces secret named `WATCHMODE_API_KEY`.
+2. Check that the service ids are right (one Watchmode request):
+
+```bash
+python -m next_up.services
+```
+
+3. Run the sync:
+
+```bash
+python -m next_up.sync
+```
+
+It saves the 100 most popular titles on each service, what's new or coming soon, and what may leave soon, then looks up scores for titles that don't have them yet. A sync uses about 7 Watchmode requests (the free plan allows 2,500 a month) and up to 400 OMDb lookups (the free plan allows 1,000 a day). Run it again to finish scoring if it stops early.
+
+**Your change for this phase:** add or remove a service in `MY_SERVICES` in `next_up/config.py`, then rerun the sync.
+
 ## Stack
 
 | Layer | Choice | Why |
@@ -91,8 +112,8 @@ Your ratings are saved in a local database file, `next_up.db`, which stays out o
 
 - [x] **Phase 1** Setup: repo, secrets, first score lookup, tests
 - [x] **Phase 2** Taste builder: tap grid and ratings, saved
-- [ ] **Phase 3** Catalog sync: nightly new, leaving and scores for my services
-- [ ] **Phase 4** Picks screen, deployed behind a password
+- [x] **Phase 3** Catalog sync: nightly new, leaving and scores for my services
+- [ ] **Phase 4** Picks screen, and both screens deployed behind a password
 - [ ] **Phase 5** Feedback, weekly hit rate, two-viewer mode
 
 ## How this is built
@@ -101,4 +122,4 @@ I'm a product leader learning to build. An AI coding agent (Claude) writes most 
 
 ## Data credits
 
-Titles and posters from [TMDB](https://www.themoviedb.org/). Score data from [OMDb](https://www.omdbapi.com/). Later phases will use [Watchmode](https://api.watchmode.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+Titles and posters from [TMDB](https://www.themoviedb.org/). Score data from [OMDb](https://www.omdbapi.com/). Streaming data from [Watchmode](https://api.watchmode.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.

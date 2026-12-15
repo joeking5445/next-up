@@ -41,3 +41,32 @@ def extract_scores(record):
         if short_name:
             scores[short_name] = rating.get("Value")
     return scores
+
+
+def fetch_by_imdb_id(imdb_id, api_key):
+    """Ask OMDb about one title by its IMDb id (like tt0903747).
+
+    The id is exact, so this never matches the wrong show the way a name can.
+    """
+    query = urllib.parse.urlencode({"i": imdb_id, "apikey": api_key})
+    with urllib.request.urlopen(f"{OMDB_URL}?{query}", timeout=10) as response:
+        return json.load(response)
+
+
+def to_number(value):
+    """Turn any of OMDb's score formats into a whole number from 0 to 100.
+
+    "9.5/10" becomes 95, "96%" becomes 96, "88/100" becomes 88. Putting all
+    three on one scale is what lets phase 4 compare and combine them.
+    """
+    if not value or value == "N/A":
+        return None
+    try:
+        if value.endswith("%"):
+            return round(float(value[:-1]))
+        if "/" in value:
+            score, out_of = value.split("/")
+            return round(float(score) / float(out_of) * 100)
+    except ValueError:
+        return None
+    return None
