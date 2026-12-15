@@ -43,3 +43,9 @@ SCORE_WEIGHTS = {
 
 # How many picks to show.
 PICKS_COUNT = 10
+
+# Online app (phase 4b): how many picks per list and tap-grid titles the
+# nightly job saves. Extra room means rating titles during the day never
+# leaves the screens empty before the next night's run.
+PICKS_STORED = 50
+GRID_QUEUE_SIZE = 96

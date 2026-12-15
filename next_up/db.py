@@ -19,6 +19,10 @@ Picks tables (phase 4a):
   for each title you loved or liked, so picks don't have to ask every time
 - link_fetches: when each title's links were last fetched
 
+Online tables (phase 4b), filled by the nightly job for the website:
+- picks: ranked picks, saved as three lists (all, tv, movie)
+- grid_queue: the next tap-grid titles
+
 Every table uses the same (kind, tmdb_id) pair to name a title, which is
 what lets phase 4 match your ratings to what's streaming.
 """
@@ -101,6 +105,28 @@ CREATE TABLE IF NOT EXISTS link_fetches (
     tmdb_id INTEGER NOT NULL,
     fetched_at TEXT NOT NULL,
     PRIMARY KEY (kind, tmdb_id)
+);
+CREATE TABLE IF NOT EXISTS picks (
+    list TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    year TEXT,
+    poster_url TEXT,
+    services TEXT,
+    reason TEXT,
+    scores TEXT,
+    score INTEGER,
+    PRIMARY KEY (list, position)
+);
+CREATE TABLE IF NOT EXISTS grid_queue (
+    position INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    year TEXT,
+    poster_url TEXT
 );
 CREATE TABLE IF NOT EXISTS sync_runs (
     finished_at TEXT NOT NULL,
@@ -340,3 +366,27 @@ def catalog_with_services(conn):
            GROUP BY c.kind, c.tmdb_id"""
     )
     return [dict(row) for row in rows]
+
+
+# Online (phase 4b) ----------------------------------------------------------
+
+PICK_FIELDS = ("kind", "tmdb_id", "title", "year", "poster_url", "services", "reason", "scores", "score")
+
+
+def save_pick_list(conn, list_name, picks):
+    """Replace one saved list of picks ("all", "tv" or "movie")."""
+    conn.execute("DELETE FROM picks WHERE list = ?", (list_name,))
+    conn.executemany(
+        f"INSERT INTO picks (list, position, {', '.join(PICK_FIELDS)}) VALUES (?, ?, {', '.join('?' for _ in PICK_FIELDS)})",
+        [(list_name, position, *(pick.get(field) for field in PICK_FIELDS)) for position, pick in enumerate(picks)],
+    )
+    conn.commit()
+
+
+def save_grid_queue(conn, titles):
+    conn.execute("DELETE FROM grid_queue")
+    conn.executemany(
+        "INSERT INTO grid_queue (position, kind, tmdb_id, title, year, poster_url) VALUES (?, ?, ?, ?, ?, ?)",
+        [(n, t["kind"], t["tmdb_id"], t["title"], t.get("year"), t.get("poster_url")) for n, t in enumerate(titles)],
+    )
+    conn.commit()

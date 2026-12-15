@@ -1,0 +1,86 @@
+"""Phase 4b: the nightly job that keeps the online app up to date.
+
+    python -m next_up.nightly
+
+GitHub Actions runs this every night (see .github/workflows/nightly.yml).
+It can also be started by hand from GitHub's Actions tab.
+
+1. Copy the database down from Cloudflare D1 into a temporary file.
+2. Sync your services and look up scores (same as python -m next_up.sync).
+3. Rank picks three ways (all, shows, movies) and prepare tap-grid titles.
+4. Copy the results back up to D1.
+"""
+
+import os
+import sys
+import tempfile
+import urllib.error
+
+from next_up import cloud, db
+from next_up.candidates import build_grid
+from next_up.config import GRID_QUEUE_SIZE, PICKS_STORED
+from next_up.picks import build_picks
+from next_up.sync import omdb_scores, run_sync
+from next_up.tmdb import TmdbClient
+from next_up.watchmode import WatchmodeClient
+
+PICK_LISTS = {"all": None, "tv": "tv", "movie": "movie"}
+
+NEEDED = ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "D1_DATABASE_ID",
+          "WATCHMODE_API_KEY", "OMDB_API_KEY", "TMDB_API_KEY"]
+
+
+def prepare(conn, tmdb, log=print):
+    """Step 3: tonight's picks and the next tap-grid titles."""
+    for list_name, kind in PICK_LISTS.items():
+        picks = build_picks(conn, tmdb, kind=kind, count=PICKS_STORED)
+        db.save_pick_list(conn, list_name, picks)
+        log(f"  {list_name}: {len(picks)} picks")
+    grid = build_grid(conn, tmdb, size=GRID_QUEUE_SIZE)
+    db.save_grid_queue(conn, grid)
+    log(f"  tap grid: {len(grid)} titles ready")
+
+
+def run_nightly(d1, conn, watchmode, score_lookup, tmdb, log=print):
+    log("Copying the database down from Cloudflare...")
+    cloud.ensure_schema(d1)
+    cloud.copy_down(d1, conn)
+    result = run_sync(conn, watchmode, score_lookup, log=log)
+    log("Ranking picks and preparing the tap grid...")
+    prepare(conn, tmdb, log)
+    log("Copying results up to Cloudflare...")
+    cloud.copy_up(conn, d1)
+    return result
+
+
+def main():
+    missing = [name for name in NEEDED if not os.environ.get(name)]
+    if not os.environ.get("CLOUDFLARE_API_TOKEN"):
+        # Not set up yet: finish quietly so the nightly run doesn't show as failed.
+        print("Cloudflare isn't set up yet, so there's nothing to update. See docs/phase-4b-plan.md.")
+        return 0
+    if missing:
+        print("Missing secrets: " + ", ".join(missing) + ". See docs/phase-4b-plan.md.")
+        return 1
+    env = os.environ
+    d1 = cloud.D1Client(env["CLOUDFLARE_ACCOUNT_ID"], env["D1_DATABASE_ID"], env["CLOUDFLARE_API_TOKEN"])
+    with tempfile.TemporaryDirectory() as folder:
+        conn = db.connect(os.path.join(folder, "next_up.db"))
+        try:
+            result = run_nightly(
+                d1, conn,
+                WatchmodeClient(env["WATCHMODE_API_KEY"]),
+                lambda imdb_id: omdb_scores(imdb_id, env["OMDB_API_KEY"]),
+                TmdbClient(env["TMDB_API_KEY"]),
+            )
+        except urllib.error.HTTPError as error:
+            print(f"A service returned an error ({error.code}) at {error.url.split('?')[0]}. "
+                  "A 401 or 403 usually means a key or token is wrong.")
+            return 1
+    print(f"\nDone. Scores looked up: {result['scored']}. Watchmode requests: {result['watchmode_requests']}. "
+          f"Cloudflare requests: {d1.requests_made}.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

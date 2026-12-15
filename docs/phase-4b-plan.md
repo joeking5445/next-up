@@ -1,6 +1,9 @@
 # Phase 4b plan: Next Up on my phone and laptop
 
-**Status:** proposed. Merging the pull request that adds this file means the plan is approved.
+**Status:** approved December 15, 2026. Picks updating overnight is fine.
+
+- **4b-1 (cloud database and nightly job):** built. `next_up/cloud.py`, `next_up/nightly.py`, `.github/workflows/nightly.yml`. Until Cloudflare is set up, the nightly run finishes quietly without doing anything.
+- **4b-2 (the website):** next.
 
 ## The goal
 
@@ -58,7 +61,7 @@ The Worker is written in JavaScript, because that's what Workers run best. It ho
 2. **Create a Cloudflare API token** with permission to edit Workers and D1, and save it as a GitHub Actions secret. Claude never sees it.
 3. **Add my API keys as GitHub Actions secrets** (OMDb, TMDB, Watchmode). Codespaces secrets and Actions secrets are kept separately, so they need adding once more.
 4. **Choose the app's password**, saved as a Cloudflare secret.
-5. **Copy my existing ratings up** with one command in my Codespace, so nothing is lost.
+5. **Copy my existing ratings up** from my Codespace, so nothing is lost. This comes with 4b-2, through the website itself, so the Codespace never needs the Cloudflare token.
 6. **Open the web address on my phone** and add it to my home screen.
 
 ## How it ships
@@ -75,3 +78,12 @@ Everything stays on free plans: Cloudflare's free tier for Workers and D1, GitHu
 ## My hands-on change for 4b
 
 Set the password, then open the app on my phone and check that both tabs work. Afterward I should be able to explain where each part runs (GitHub, Cloudflare, my phone) and why.
+
+## Secrets the nightly job reads (GitHub Actions secrets)
+
+| Name | What it is |
+|---|---|
+| `CLOUDFLARE_ACCOUNT_ID` | My Cloudflare account id (not secret, but kept with the others) |
+| `CLOUDFLARE_API_TOKEN` | A token allowed to edit D1 (and Workers, for 4b-2) |
+| `D1_DATABASE_ID` | The id of the `next-up` D1 database |
+| `OMDB_API_KEY`, `TMDB_API_KEY`, `WATCHMODE_API_KEY` | The same keys as in Codespaces |
