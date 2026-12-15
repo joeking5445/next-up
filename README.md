@@ -6,7 +6,7 @@ Next Up recommends TV shows and movies that are streaming right now on my servic
 
 One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
 
-> Status: **Phase 3 of 5.** A taste builder that runs in your browser, plus a sync that saves what's popular, new and leaving on my services, with scores. See the [plan](docs/plan.md).
+> Status: **Phase 4a.** Both screens work in a Codespace: tonight's picks, ranked for my taste, and the taste builder. Next: putting them online for laptop and phone. See the [plan](docs/plan.md).
 
 ---
 
@@ -96,6 +96,26 @@ It saves the 100 most popular titles on each service, what's new or coming soon,
 
 **Your change for this phase:** add or remove a service in `MY_SERVICES` in `next_up/config.py`, then rerun the sync.
 
+## Tonight's picks (phase 4a)
+
+After a sync, start the app and open port 8000:
+
+```bash
+python -m next_up.app
+```
+
+The app opens on **Tonight's picks**: the top 10 titles on your services, each with a reason ("Because you loved Breaking Bad") and its scores. Filter to shows or movies. Rate a pick after watching it, and that rating feeds the same taste profile as the tap grid. **Build my taste** is the second tab.
+
+To see the ranking with the math shown, in the terminal:
+
+```bash
+python -m next_up.picks          # or: python -m next_up.picks tv / movie
+```
+
+**How the ranking works.** Each title gets a *quality* score (Rotten Tomatoes, IMDb and Metacritic combined, with missing scores left out) and a *taste match* (how strongly your loved and liked titles point to it, from TMDB's "people who liked this also liked"). Final score = quality x (1 + taste match), so a perfect match doubles a title's score.
+
+**Your change for this phase:** change `SCORE_WEIGHTS` in `next_up/config.py`, rerun `python -m next_up.picks`, and watch the order shift.
+
 ## Stack
 
 | Layer | Choice | Why |
@@ -113,7 +133,8 @@ It saves the 100 most popular titles on each service, what's new or coming soon,
 - [x] **Phase 1** Setup: repo, secrets, first score lookup, tests
 - [x] **Phase 2** Taste builder: tap grid and ratings, saved
 - [x] **Phase 3** Catalog sync: nightly new, leaving and scores for my services
-- [ ] **Phase 4** Picks screen, and both screens deployed behind a password
+- [x] **Phase 4a** Tonight's picks, working in a Codespace
+- [ ] **Phase 4b** Both screens online behind a password, with the sync running nightly
 - [ ] **Phase 5** Feedback, weekly hit rate, two-viewer mode
 
 ## How this is built

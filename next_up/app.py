@@ -1,4 +1,4 @@
-"""Run the taste builder in your browser.
+"""Run Next Up in your browser: build your taste and see tonight's picks.
 
     python -m next_up.app
 
@@ -12,11 +12,13 @@ their own machine. The live version in phase 4 moves to Cloudflare.
 import json
 import os
 import sys
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from next_up import db
 from next_up.candidates import build_grid
+from next_up.picks import build_picks
 from next_up.tmdb import TmdbClient
 
 PAGE = Path(__file__).parent / "static" / "index.html"
@@ -57,6 +59,16 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        url = urllib.parse.urlparse(self.path)
+        if url.path == "/api/picks":
+            kind = urllib.parse.parse_qs(url.query).get("kind", [None])[0]
+            kind = kind if kind in ("tv", "movie") else None
+            if not db.catalog_with_services(self.conn):
+                return self.send(200, {"picks": [], "needs_sync": True})
+            try:
+                return self.send(200, {"picks": build_picks(self.conn, self.client, VIEWER, kind=kind)})
+            except OSError as error:
+                return self.send(502, {"error": f"Couldn't get recommendations from TMDB. Check TMDB_API_KEY. ({error})"})
         if self.path == "/":
             return self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         if self.path == "/api/grid":
@@ -95,7 +107,7 @@ def main():
     host = os.environ.get("NEXT_UP_HOST", "127.0.0.1")
     port = int(os.environ.get("NEXT_UP_PORT", "8000"))
     server = HTTPServer((host, port), Handler)
-    print(f"Next Up taste builder running at http://localhost:{port} (press Ctrl+C to stop)")
+    print(f"Next Up running at http://localhost:{port} (press Ctrl+C to stop)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
