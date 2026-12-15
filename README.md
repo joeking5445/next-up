@@ -4,7 +4,7 @@
 
 Next Up recommends TV shows and movies that are streaming right now on my services, ranked by what critics and audiences think and by how well they match my taste. It can also find picks that work for two viewers at once.
 
-> Status: **Phase 1 of 5.** Project setup and a first script that looks up a title's scores. See the [plan](docs/plan.md).
+> Status: **Phase 2 of 5.** A taste builder that runs in your browser: tap what you've watched, rate it, and each round gets closer to your taste. See the [plan](docs/plan.md).
 
 ---
 
@@ -59,6 +59,22 @@ Run the tests:
 python -m unittest discover -s tests -t . -v
 ```
 
+## Build your taste profile (phase 2)
+
+1. Get a free TMDB API key (themoviedb.org, then Settings, then API) and add it as a Codespaces secret named `TMDB_API_KEY`.
+2. In your Codespace, run:
+
+```bash
+python -m next_up.app
+```
+
+3. Click **Open in Browser** on the pop-up for port 8000.
+4. Tap every title you've watched, then rate each one: Loved, Liked, Meh or Bailed. Titles you don't tap are saved as not seen. Click **Next round** for more.
+
+Your ratings are saved in a local database file, `next_up.db`, which stays out of the repo. Delete it to start over.
+
+**Your change for this phase:** add five titles to `next_up/seeds.py`, restart the app, and see how the grid shifts.
+
 ## Stack
 
 | Layer | Choice | Why |
@@ -67,13 +83,14 @@ python -m unittest discover -s tests -t . -v
 | Availability, new and leaving | Watchmode API | Covers new releases, leaving dates and daily change feeds |
 | Taste data and posters | TMDB API | Genres, keywords, similar titles |
 | Scores | OMDb API | Rotten Tomatoes, IMDb and Metacritic in one call |
-| App and database | Cloudflare Workers and D1 | Free tier, works on laptop and phone |
+| Local database | SQLite (built into Python) | Same engine as Cloudflare D1, so the data moves over as is |
+| App and database (phase 4) | Cloudflare Workers and D1 | Free tier, works on laptop and phone |
 | Automation and tests | GitHub Actions | Tests on every push, nightly sync later |
 
 ## Roadmap
 
-- [ ] **Phase 1** Setup: repo, secrets, first score lookup, tests
-- [ ] **Phase 2** Taste builder: tap grid and ratings, saved
+- [x] **Phase 1** Setup: repo, secrets, first score lookup, tests
+- [x] **Phase 2** Taste builder: tap grid and ratings, saved
 - [ ] **Phase 3** Catalog sync: nightly new, leaving and scores for my services
 - [ ] **Phase 4** Picks screen, deployed behind a password
 - [ ] **Phase 5** Feedback, weekly hit rate, two-viewer mode
@@ -84,4 +101,4 @@ I'm a product leader learning to build. An AI coding agent (Claude) writes most 
 
 ## Data credits
 
-Score data from [OMDb](https://www.omdbapi.com/). Later phases will use [TMDB](https://www.themoviedb.org/) and [Watchmode](https://api.watchmode.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+Titles and posters from [TMDB](https://www.themoviedb.org/). Score data from [OMDb](https://www.omdbapi.com/). Later phases will use [Watchmode](https://api.watchmode.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.

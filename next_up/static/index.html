@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next Up: taste builder</title>
+<style>
+  :root { --bg: #fafaf9; --card: #fff; --text: #1c1917; --muted: #78716c; --line: #e7e5e4; --accent: #2563eb; --accent-bg: #eff6ff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1c1917; --card: #292524; --text: #f5f5f4; --muted: #a8a29e; --line: #44403c; --accent: #60a5fa; --accent-bg: #1e3a5f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  .muted { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0; cursor: pointer; text-align: left; color: var(--text); overflow: hidden; font: inherit; }
+  .tile img, .tile .noposter { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block; background: var(--line); }
+  .tile .noposter { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; padding: 8px; text-align: center; }
+  .tile .label { padding: 8px; font-size: 13px; line-height: 1.3; }
+  .tile .year { color: var(--muted); }
+  .tile.on { outline: 3px solid var(--accent); background: var(--accent-bg); }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 16px 0; flex-wrap: wrap; }
+  button.action { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-size: 15px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; font: inherit; cursor: pointer; }
+  .rater { text-align: center; padding: 24px 0; }
+  .rater img { width: 180px; border-radius: 10px; }
+  .rater h2 { font-size: 24px; margin: 12px 0 4px; font-weight: 600; }
+  .rates { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+  .rates button { min-width: 100px; }
+  .counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; margin: 16px 0; }
+  .count { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .count b { display: block; font-size: 24px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+  .error { color: #dc2626; }
+  footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="heading">Tap everything you've watched</h1>
+  <p class="muted" id="subhead">Loading titles like the ones you love...</p>
+  <div id="view"></div>
+  <p class="error" id="error"></p>
+  <section id="taste"></section>
+  <footer>Titles and posters from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+</main>
+<script>
+  const RATINGS = [["loved", "Loved"], ["liked", "Liked"], ["meh", "Meh"], ["bailed", "Bailed"]];
+  const view = document.getElementById("view");
+  const heading = document.getElementById("heading");
+  const subhead = document.getElementById("subhead");
+  const errorBox = document.getElementById("error");
+  let grid = [];
+  let picked = new Set();
+
+  // Small helper: make an element with text set safely (no HTML from the internet).
+  function el(tag, attrs = {}, text = "") {
+    const node = document.createElement(tag);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function poster(title) {
+    if (title.poster_url) return el("img", { src: title.poster_url, alt: title.title, loading: "lazy" });
+    return el("div", { class: "noposter" }, title.title);
+  }
+
+  async function api(path, options) {
+    const response = await fetch(path, options);
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || "Something went wrong");
+    return body;
+  }
+
+  async function loadTaste() {
+    const box = document.getElementById("taste");
+    box.replaceChildren();
+    const profile = await api("/api/profile");
+    if (!profile.taste.length) return;
+    box.append(el("h3", {}, "Your taste so far"));
+    const counts = el("div", { class: "counts" });
+    RATINGS.forEach(([key, label]) => {
+      const card = el("div", { class: "count" });
+      card.append(el("span", { class: "muted" }, label), el("b", {}, String(profile.counts[key])));
+      counts.append(card);
+    });
+    const chips = el("div", { class: "chips" });
+    profile.taste.forEach(title => chips.append(el("span", { class: "chip" }, title.title)));
+    box.append(counts, el("p", { class: "muted" }, "Titles steering your picks (loved and liked):"), chips);
+  }
+
+  async function showGrid() {
+    heading.textContent = "Tap everything you've watched";
+    subhead.textContent = "Loading titles like the ones you love...";
+    errorBox.textContent = "";
+    view.replaceChildren();
+    picked = new Set();
+    try {
+      grid = (await api("/api/grid")).titles;
+    } catch (error) {
+      subhead.textContent = "";
+      errorBox.textContent = error.message;
+      return;
+    }
+    if (!grid.length) {
+      subhead.textContent = "No new titles right now. Rate a few more as Loved to widen the mix.";
+      return;
+    }
+    subhead.textContent = "The ones you don't tap are saved as not seen, so they won't come back.";
+    const tiles = el("div", { class: "grid" });
+    grid.forEach((title, index) => {
+      const tile = el("button", { class: "tile", type: "button" });
+      const label = el("div", { class: "label" }, title.title + " ");
+      if (title.year) label.append(el("span", { class: "year" }, title.year));
+      tile.append(poster(title), label);
+      tile.onclick = () => {
+        picked.has(index) ? picked.delete(index) : picked.add(index);
+        tile.classList.toggle("on");
+        go.textContent = picked.size ? `Rate ${picked.size} selected` : "None seen, next round";
+      };
+      tiles.append(tile);
+    });
+    const bar = el("div", { class: "bar" });
+    const go = el("button", { class: "action", type: "button" }, "None seen, next round");
+    go.onclick = () => rateOneByOne([...picked].map(i => grid[i]));
+    bar.append(el("span", { class: "muted" }, `${grid.length} titles`), go);
+    view.append(tiles, bar);
+  }
+
+  function rateOneByOne(queue) {
+    const answers = [];
+    const step = i => {
+      if (i === queue.length) return save(answers);
+      const title = queue[i];
+      heading.textContent = "One tap each";
+      subhead.textContent = `${i + 1} of ${queue.length}`;
+      const card = el("div", { class: "rater" });
+      card.append(poster(title), el("h2", {}, title.title), el("p", { class: "muted" }, title.year || ""));
+      const row = el("div", { class: "rates" });
+      RATINGS.forEach(([key, label]) => {
+        const button = el("button", { class: "ghost", type: "button" }, label);
+        button.onclick = () => { answers.push({ ...title, rating: key }); step(i + 1); };
+        row.append(button);
+      });
+      card.append(row);
+      view.replaceChildren(card);
+    };
+    step(0);
+  }
+
+  async function save(answers) {
+    const ratedIds = new Set(answers.map(a => a.kind + a.tmdb_id));
+    const notSeen = grid.filter(t => !ratedIds.has(t.kind + t.tmdb_id)).map(t => ({ ...t, rating: "not_seen" }));
+    try {
+      await api("/api/ratings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ratings: [...answers, ...notSeen] }),
+      });
+    } catch (error) {
+      errorBox.textContent = error.message;
+      return;
+    }
+    heading.textContent = "Saved";
+    subhead.textContent = `${answers.length} rated, ${notSeen.length} marked not seen.`;
+    const next = el("button", { class: "action", type: "button" }, "Next round");
+    next.onclick = showGrid;
+    view.replaceChildren(next);
+    loadTaste();
+  }
+
+  showGrid().then(loadTaste);
+</script>
+</body>
+</html>
