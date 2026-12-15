@@ -126,7 +126,7 @@ python -m next_up.picks          # or: python -m next_up.picks tv / movie
 | Scores | OMDb API | Rotten Tomatoes, IMDb and Metacritic in one call |
 | Local database | SQLite (built into Python) | Same engine as Cloudflare D1, so the data moves over as is |
 | App and database (phase 4) | Cloudflare Workers and D1 | Free tier, works on laptop and phone |
-| Automation and tests | GitHub Actions | Tests on every push, nightly sync later |
+| Automation and tests | GitHub Actions | Tests on every push, and the nightly job that updates the online app |
 
 ## Roadmap
 

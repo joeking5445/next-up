@@ -51,3 +51,23 @@ def wm_title(n, kind="tv", imdb=True):
     """One title the way Watchmode's list-titles sends it."""
     return {"id": 5000 + n, "title": f"Title {n}", "year": 2020, "imdb_id": f"tt{n:07d}" if imdb else None,
             "tmdb_id": n, "tmdb_type": kind, "type": "tv_series" if kind == "tv" else "movie"}
+
+
+class FakeD1:
+    """Stand-in for D1Client: a real SQLite database in memory, which is what
+    D1 is underneath. It also checks D1's limit of 100 values per statement."""
+
+    def __init__(self):
+        import sqlite3
+        self.conn = sqlite3.connect(":memory:")
+        self.conn.row_factory = sqlite3.Row
+        self.requests_made = 0
+
+    def query(self, sql, params=None):
+        params = params or []
+        if len(params) > 100:
+            raise AssertionError(f"{len(params)} values in one statement; D1 allows 100")
+        self.requests_made += 1
+        rows = [dict(row) for row in self.conn.execute(sql, params)]
+        self.conn.commit()
+        return rows
