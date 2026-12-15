@@ -1,0 +1,74 @@
+// Small pieces of the website's logic, kept apart from the request handling
+// so they can be tested with Node's built-in test runner (worker/test).
+
+export const STORED_RATINGS = new Set(["loved", "liked", "meh", "bailed", "not_seen"]);
+const KINDS = new Set(["tv", "movie"]);
+
+// Check what the page sent before saving anything. Same rules as
+// parse_ratings() in next_up/app.py.
+export function validateRatings(body) {
+  if (!body || !Array.isArray(body.ratings)) {
+    throw new Error("Expected a list called 'ratings'");
+  }
+  return body.ratings.map((item) => {
+    if (!STORED_RATINGS.has(item.rating)) {
+      throw new Error(`Unknown rating: ${item.rating}`);
+    }
+    if (!KINDS.has(item.kind) || !Number.isInteger(item.tmdb_id) || !item.title) {
+      throw new Error("Each rating needs a kind, a tmdb_id and a title");
+    }
+    // Only these fields are kept; anything extra is dropped.
+    return {
+      kind: item.kind,
+      tmdb_id: item.tmdb_id,
+      title: String(item.title),
+      year: item.year == null ? null : String(item.year),
+      poster_url: item.poster_url || null,
+      rating: item.rating,
+    };
+  });
+}
+
+// The value stored in the sign-in cookie. It's made from the password, so
+// changing the password signs out every device.
+export async function sessionToken(password) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(password), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("next-up-session"));
+  return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function parseCookies(header) {
+  const cookies = {};
+  for (const part of (header || "").split(";")) {
+    const index = part.indexOf("=");
+    if (index > 0) cookies[part.slice(0, index).trim()] = part.slice(index + 1).trim();
+  }
+  return cookies;
+}
+
+// Compare two strings in a way that takes the same time whether they match
+// early or late, so the comparison can't be used to guess the password.
+export function safeEqual(a, b) {
+  const x = new TextEncoder().encode(String(a));
+  const y = new TextEncoder().encode(String(b));
+  let difference = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    difference |= (x[i] || 0) ^ (y[i] || 0);
+  }
+  return difference === 0;
+}
+
+// Signed in with the cookie (the browser), or sending the password in a
+// header (the one-time ratings upload from the Codespace).
+export async function isAuthorized(request, password) {
+  const header = request.headers.get("X-Next-Up-Password");
+  if (header) return safeEqual(header, password);
+  const cookie = parseCookies(request.headers.get("Cookie")).next_up_session;
+  return Boolean(cookie) && safeEqual(cookie, await sessionToken(password));
+}
+
+export function pickList(kind) {
+  return kind === "tv" || kind === "movie" ? kind : "all";
+}

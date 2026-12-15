@@ -1,0 +1,59 @@
+// Tests for the website's logic. Run with: node --test worker/test/*.test.js
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { isAuthorized, parseCookies, pickList, safeEqual, sessionToken, validateRatings } from "../src/logic.js";
+
+const GOOD = { kind: "tv", tmdb_id: 1396, title: "Breaking Bad", year: "2008", poster_url: null, rating: "loved" };
+
+test("a good rating passes and extra fields are dropped", () => {
+  const [item] = validateRatings({ ratings: [{ ...GOOD, sneaky: "value" }] });
+  assert.equal(item.title, "Breaking Bad");
+  assert.equal("sneaky" in item, false);
+});
+
+test("not seen is allowed", () => {
+  assert.equal(validateRatings({ ratings: [{ ...GOOD, rating: "not_seen" }] })[0].rating, "not_seen");
+});
+
+test("bad ratings are refused", () => {
+  assert.throws(() => validateRatings({ ratings: [{ ...GOOD, rating: "amazing" }] }), /Unknown rating/);
+  assert.throws(() => validateRatings({ ratings: [{ ...GOOD, tmdb_id: "1396" }] }), /needs a kind/);
+  assert.throws(() => validateRatings({ ratings: [{ ...GOOD, kind: "game" }] }), /needs a kind/);
+  assert.throws(() => validateRatings({ ratings: [{ ...GOOD, title: "" }] }), /needs a kind/);
+  assert.throws(() => validateRatings({ ratings: "loved" }), /list called/);
+  assert.throws(() => validateRatings(null), /list called/);
+});
+
+test("session token is the same for the same password and differs otherwise", async () => {
+  assert.equal(await sessionToken("pass"), await sessionToken("pass"));
+  assert.notEqual(await sessionToken("pass"), await sessionToken("other"));
+});
+
+test("cookies are read", () => {
+  assert.deepEqual(parseCookies("a=1; next_up_session=abc"), { a: "1", next_up_session: "abc" });
+  assert.deepEqual(parseCookies(null), {});
+});
+
+test("safeEqual", () => {
+  assert.equal(safeEqual("secret", "secret"), true);
+  assert.equal(safeEqual("secret", "secreT"), false);
+  assert.equal(safeEqual("secret", "secret2"), false);
+});
+
+test("signed in with the cookie or the password header, not otherwise", async () => {
+  const token = await sessionToken("pass");
+  const request = (headers) => new Request("https://example.com/", { headers });
+  assert.equal(await isAuthorized(request({ Cookie: `next_up_session=${token}` }), "pass"), true);
+  assert.equal(await isAuthorized(request({ "X-Next-Up-Password": "pass" }), "pass"), true);
+  assert.equal(await isAuthorized(request({ Cookie: "next_up_session=wrong" }), "pass"), false);
+  assert.equal(await isAuthorized(request({ "X-Next-Up-Password": "nope" }), "pass"), false);
+  assert.equal(await isAuthorized(request({}), "pass"), false);
+});
+
+test("pick lists", () => {
+  assert.equal(pickList("tv"), "tv");
+  assert.equal(pickList("movie"), "movie");
+  assert.equal(pickList(null), "all");
+  assert.equal(pickList("drop table"), "all");
+});

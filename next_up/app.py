@@ -64,7 +64,8 @@ class Handler(BaseHTTPRequestHandler):
             kind = urllib.parse.parse_qs(url.query).get("kind", [None])[0]
             kind = kind if kind in ("tv", "movie") else None
             if not db.catalog_with_services(self.conn):
-                return self.send(200, {"picks": [], "needs_sync": True})
+                return self.send(200, {"picks": [], "needs_sync": True,
+                                       "message": "No titles from your services yet. In the terminal, run: python -m next_up.sync"})
             try:
                 return self.send(200, {"picks": build_picks(self.conn, self.client, VIEWER, kind=kind)})
             except OSError as error:

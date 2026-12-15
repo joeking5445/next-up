@@ -88,6 +88,11 @@
 
   async function api(path, options) {
     const response = await fetch(path, options);
+    if (response.status === 401) {
+      // The online app's sign-in has expired: go to the sign-in page.
+      window.location.href = "/login";
+      return new Promise(() => {});
+    }
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || "Something went wrong");
     return body;
@@ -131,7 +136,7 @@
       return;
     }
     if (body.needs_sync) {
-      subhead.textContent = "No titles from your services yet. In the terminal, run: python -m next_up.sync";
+      subhead.textContent = body.message || "No titles from your services yet.";
       return;
     }
     subhead.textContent = "Ranked by quality and how well each one fits your taste.";
@@ -207,15 +212,17 @@
     errorBox.textContent = "";
     view.replaceChildren();
     picked = new Set();
+    let body;
     try {
-      grid = (await api("/api/grid")).titles;
+      body = await api("/api/grid");
     } catch (error) {
       subhead.textContent = "";
       errorBox.textContent = error.message;
       return;
     }
+    grid = body.titles;
     if (!grid.length) {
-      subhead.textContent = "No new titles right now. Rate a few more as Loved to widen the mix.";
+      subhead.textContent = body.message || "No new titles right now. Rate a few more as Loved to widen the mix.";
       return;
     }
     subhead.textContent = "The ones you don't tap are saved as not seen, so they won't come back here.";

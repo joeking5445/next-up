@@ -3,7 +3,8 @@
 **Status:** approved December 15, 2026. Picks updating overnight is fine.
 
 - **4b-1 (cloud database and nightly job):** built. `next_up/cloud.py`, `next_up/nightly.py`, `.github/workflows/nightly.yml`. Until Cloudflare is set up, the nightly run finishes quietly without doing anything.
-- **4b-2 (the website):** next.
+- **4b-2 (the website):** built. `worker/` (the Worker, its tests and settings), `.github/workflows/deploy.yml`, and `next_up/upload_ratings.py` for the one-time ratings copy. Tested locally with Cloudflare's own tools against a local D1 database.
+- **Next:** the setup steps below, one at a time.
 
 ## The goal
 
@@ -87,3 +88,15 @@ Set the password, then open the app on my phone and check that both tabs work. A
 | `CLOUDFLARE_API_TOKEN` | A token allowed to edit D1 (and Workers, for 4b-2) |
 | `D1_DATABASE_ID` | The id of the `next-up` D1 database |
 | `OMDB_API_KEY`, `TMDB_API_KEY`, `WATCHMODE_API_KEY` | The same keys as in Codespaces |
+| `APP_PASSWORD` | The password for the website. The deploy workflow passes it to Cloudflare |
+
+The deploy workflow also reads `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `D1_DATABASE_ID`. Until `CLOUDFLARE_API_TOKEN` exists, both workflows finish quietly without doing anything.
+
+## Go-live checklist
+
+1. Create the `next-up` D1 database (Claude can do this through my Cloudflare connection, with my OK).
+2. Create a Cloudflare API token that can edit Workers and D1.
+3. Add the GitHub Actions secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID`, `APP_PASSWORD`, `OMDB_API_KEY`, `TMDB_API_KEY`, `WATCHMODE_API_KEY`.
+4. Run **Deploy website**, then **Nightly**, from the Actions tab.
+5. In the Codespace: `python -m next_up.upload_ratings https://next-up.MY-SUBDOMAIN.workers.dev`
+6. Open the address on my phone, sign in, and add it to my home screen.
