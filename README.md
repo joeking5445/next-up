@@ -1,2 +1,87 @@
-# next-up
-King taste profile
+# Next Up
+
+**What to watch tonight, from the services you already pay for.**
+
+Next Up recommends TV shows and movies that are streaming right now on my services, ranked by what critics and audiences think and by how well they match my taste. It can also find picks that work for two viewers at once.
+
+> Status: **Phase 1 of 5.** Project setup and a first script that looks up a title's scores. See the [plan](docs/plan.md).
+
+---
+
+## Why this exists
+
+Finding something good to watch takes longer than it should. The ratings live on one site, availability on another, and none of them know what I like. When two people are choosing, it takes even longer.
+
+I want one place that answers: *what's good, what's on my services, and what fits us tonight?*
+
+## How it will work
+
+```
+Build a taste profile by tapping  ->  nightly sync of what's on my services
+      ->  add critic and audience scores  ->  rank by quality x taste match
+      ->  show tonight's picks  ->  rate what I watched  ->  profile gets sharper
+```
+
+1. **Taste profile, no typing.** Tap every title you've watched from a grid, then rate each one: Loved, Liked, Meh or Bailed.
+2. **What's on my services.** HBO Max, Apple TV, Netflix, Peacock and Prime Video, in the US. Includes new arrivals and titles that may be leaving.
+3. **Scores.** Rotten Tomatoes, IMDb and Metacritic.
+4. **Ranking.** A quality score multiplied by how closely a title matches the taste profile.
+5. **Two-viewer mode.** Each viewer has a profile. Picks are ranked by the *lower* of the two match scores, so they suit both people, not just one.
+6. **Feedback loop.** Rating what you watched improves the next round, and a weekly hit rate shows whether the picks are any good.
+
+## Product decisions
+
+- **Sync nightly, read locally.** The app never calls the data providers while you browse. A nightly job pulls only what changed and saves it. That keeps the app fast and inside free API limits.
+- **Tap, don't type.** Building a profile should take about three minutes on a phone.
+- **"May leave by," not "leaving on."** Streaming services renew deals at the last minute, so leaving dates are estimates and are labeled that way.
+- **Measure it.** A weekly hit rate (did I like what it recommended?) is the test of whether the ranking works.
+- **Keys stay secret.** API keys live in environment variables and GitHub or Cloudflare secrets, never in this repo.
+
+## Try it (phase 1)
+
+The first script looks up a title and prints its scores. It uses only Python's standard library, so there is nothing to install.
+
+1. Get a free API key from [OMDb](https://www.omdbapi.com/apikey.aspx).
+2. Open this repo in a GitHub Codespace (green **Code** button, then **Codespaces**). Or use Python 3.10+ on your own computer.
+3. Set your key and run the script:
+
+```bash
+export OMDB_API_KEY=your-key-here
+python -m next_up.first_lookup "Breaking Bad"
+python -m next_up.first_lookup "Oppenheimer"
+```
+
+To keep the key in a Codespace without typing it each time, add it as a Codespaces secret named `OMDB_API_KEY` in your GitHub settings.
+
+Run the tests:
+
+```bash
+python -m unittest discover -s tests -t . -v
+```
+
+## Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Data jobs and scoring | Python (standard library) | Easy to read, and the main language for data and AI work |
+| Availability, new and leaving | Watchmode API | Covers new releases, leaving dates and daily change feeds |
+| Taste data and posters | TMDB API | Genres, keywords, similar titles |
+| Scores | OMDb API | Rotten Tomatoes, IMDb and Metacritic in one call |
+| App and database | Cloudflare Workers and D1 | Free tier, works on laptop and phone |
+| Automation and tests | GitHub Actions | Tests on every push, nightly sync later |
+
+## Roadmap
+
+- [ ] **Phase 1** Setup: repo, secrets, first score lookup, tests
+- [ ] **Phase 2** Taste builder: tap grid and ratings, saved
+- [ ] **Phase 3** Catalog sync: nightly new, leaving and scores for my services
+- [ ] **Phase 4** Picks screen, deployed behind a password
+- [ ] **Phase 5** Feedback, weekly hit rate, two-viewer mode
+
+## How this is built
+
+I'm a product leader learning to build. An AI coding agent (Claude) writes most of the code; I set the goals, make the product decisions, and review and merge every change. Each phase has a small piece I change myself so I understand what it does. Every change lands as a pull request with a plain-English summary, so the history reads as the story of how the product was built.
+
+## Data credits
+
+Score data from [OMDb](https://www.omdbapi.com/). Later phases will use [TMDB](https://www.themoviedb.org/) and [Watchmode](https://api.watchmode.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.
