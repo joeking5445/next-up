@@ -1,0 +1,20 @@
+# Secrets: never commit keys
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+
+# Local data
+*.sqlite
+*.db
