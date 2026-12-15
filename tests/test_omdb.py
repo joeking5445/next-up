@@ -58,3 +58,22 @@ class SeedTitlesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ToNumberTest(unittest.TestCase):
+    def test_imdb_out_of_ten(self):
+        from next_up.omdb import to_number
+        self.assertEqual(to_number("9.5/10"), 95)
+
+    def test_rotten_tomatoes_percent(self):
+        from next_up.omdb import to_number
+        self.assertEqual(to_number("96%"), 96)
+
+    def test_metacritic_out_of_hundred(self):
+        from next_up.omdb import to_number
+        self.assertEqual(to_number("88/100"), 88)
+
+    def test_missing_or_odd_values(self):
+        from next_up.omdb import to_number
+        for value in (None, "", "N/A", "great", "x/10"):
+            self.assertIsNone(to_number(value), value)

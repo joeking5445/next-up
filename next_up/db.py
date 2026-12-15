@@ -4,9 +4,18 @@ SQLite is a full database that lives in a single file and comes with Python.
 Cloudflare D1, where the live app will run in phase 4, uses the same engine,
 so these tables can move there as they are.
 
-Two tables:
+Taste tables (phase 2):
 - titles: what each title is (name, year, poster)
 - ratings: who rated which title, and how
+
+Catalog tables (phase 3), refreshed by the sync:
+- catalog: popular titles on your services, with their scores
+- availability: which of your services has each title
+- arrivals: new and upcoming releases on your services
+- departures: titles that may leave your services soon
+
+Every table uses the same (kind, tmdb_id) pair to name a title, which is
+what lets phase 4 match your ratings to what's streaming.
 """
 
 import sqlite3
@@ -40,6 +49,45 @@ CREATE TABLE IF NOT EXISTS ratings (
     rating TEXT NOT NULL,
     rated_at TEXT NOT NULL,
     PRIMARY KEY (viewer, kind, tmdb_id)
+);
+CREATE TABLE IF NOT EXISTS catalog (
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    watchmode_id INTEGER,
+    imdb_id TEXT,
+    title TEXT NOT NULL,
+    year TEXT,
+    imdb_score INTEGER,
+    rt_score INTEGER,
+    metacritic_score INTEGER,
+    scores_checked_at TEXT,
+    PRIMARY KEY (kind, tmdb_id)
+);
+CREATE TABLE IF NOT EXISTS availability (
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    service TEXT NOT NULL,
+    PRIMARY KEY (kind, tmdb_id, service)
+);
+CREATE TABLE IF NOT EXISTS arrivals (
+    title TEXT NOT NULL,
+    kind TEXT,
+    tmdb_id INTEGER,
+    season INTEGER,
+    service TEXT NOT NULL,
+    release_date TEXT,
+    poster_url TEXT
+);
+CREATE TABLE IF NOT EXISTS departures (
+    title TEXT NOT NULL,
+    season INTEGER,
+    service TEXT NOT NULL,
+    leaving_date TEXT
+);
+CREATE TABLE IF NOT EXISTS sync_runs (
+    finished_at TEXT NOT NULL,
+    watchmode_requests INTEGER NOT NULL,
+    scores_looked_up INTEGER NOT NULL
 );
 """
 
@@ -105,3 +153,103 @@ def rating_counts(conn, viewer="me"):
     for row in rows:
         counts[row["rating"]] = row["n"]
     return counts
+
+
+# Catalog (phase 3) ---------------------------------------------------------
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def save_catalog_title(conn, title):
+    """Add or refresh a catalog title. Keeps any scores already found."""
+    conn.execute(
+        """INSERT INTO catalog (kind, tmdb_id, watchmode_id, imdb_id, title, year)
+           VALUES (:kind, :tmdb_id, :watchmode_id, :imdb_id, :title, :year)
+           ON CONFLICT (kind, tmdb_id) DO UPDATE SET
+               watchmode_id = excluded.watchmode_id,
+               imdb_id = COALESCE(excluded.imdb_id, catalog.imdb_id),
+               title = excluded.title, year = excluded.year""",
+        {field: title.get(field) for field in ("kind", "tmdb_id", "watchmode_id", "imdb_id", "title", "year")},
+    )
+
+
+def replace_service_titles(conn, service, titles):
+    """Swap in this sync's titles for one service, dropping last sync's list."""
+    conn.execute("DELETE FROM availability WHERE service = ?", (service,))
+    for title in titles:
+        save_catalog_title(conn, title)
+        conn.execute(
+            "INSERT OR IGNORE INTO availability (kind, tmdb_id, service) VALUES (?, ?, ?)",
+            (title["kind"], title["tmdb_id"], service),
+        )
+    conn.commit()
+
+
+def drop_services_not_in(conn, services):
+    """Forget availability for a service you removed from MY_SERVICES."""
+    marks = ",".join("?" for _ in services)
+    conn.execute(f"DELETE FROM availability WHERE service NOT IN ({marks})", list(services))
+    conn.commit()
+
+
+def replace_arrivals(conn, arrivals):
+    conn.execute("DELETE FROM arrivals")
+    conn.executemany(
+        """INSERT INTO arrivals (title, kind, tmdb_id, season, service, release_date, poster_url)
+           VALUES (:title, :kind, :tmdb_id, :season, :service, :release_date, :poster_url)""",
+        arrivals,
+    )
+    conn.commit()
+
+
+def replace_departures(conn, departures):
+    conn.execute("DELETE FROM departures")
+    conn.executemany(
+        "INSERT INTO departures (title, season, service, leaving_date) VALUES (:title, :season, :service, :leaving_date)",
+        departures,
+    )
+    conn.commit()
+
+
+def titles_needing_scores(conn, limit):
+    """Titles on your services that haven't been looked up on OMDb yet."""
+    rows = conn.execute(
+        """SELECT c.kind, c.tmdb_id, c.imdb_id, c.title FROM catalog c
+           WHERE c.imdb_id IS NOT NULL AND c.scores_checked_at IS NULL
+             AND EXISTS (SELECT 1 FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id)
+           LIMIT ?""",
+        (limit,),
+    )
+    return [dict(row) for row in rows]
+
+
+def save_scores(conn, kind, tmdb_id, scores):
+    """Save scores as numbers from 0 to 100. Missing scores stay empty."""
+    conn.execute(
+        """UPDATE catalog SET imdb_score = ?, rt_score = ?, metacritic_score = ?, scores_checked_at = ?
+           WHERE kind = ? AND tmdb_id = ?""",
+        (scores.get("imdb"), scores.get("rotten_tomatoes"), scores.get("metacritic"), now(), kind, tmdb_id),
+    )
+    conn.commit()
+
+
+def record_sync(conn, watchmode_requests, scores_looked_up):
+    conn.execute(
+        "INSERT INTO sync_runs (finished_at, watchmode_requests, scores_looked_up) VALUES (?, ?, ?)",
+        (now(), watchmode_requests, scores_looked_up),
+    )
+    conn.commit()
+
+
+def catalog_summary(conn):
+    """Counts per service, for the end-of-sync report."""
+    rows = conn.execute(
+        """SELECT a.service, COUNT(*) AS titles,
+                  SUM(c.rt_score IS NOT NULL) AS with_rt,
+                  SUM(c.scores_checked_at IS NOT NULL) AS checked
+           FROM availability a JOIN catalog c ON c.kind = a.kind AND c.tmdb_id = a.tmdb_id
+           GROUP BY a.service ORDER BY a.service"""
+    )
+    return [dict(row) for row in rows]
