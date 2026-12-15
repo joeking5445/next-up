@@ -13,7 +13,12 @@ class FakeTmdb:
         return {"kind": kind, "tmdb_id": tmdb_id, "title": title, "year": str(year) if year else None, "poster_url": None}
 
     def recommendations(self, title):
+        self.rec_calls = getattr(self, "rec_calls", 0) + 1
         return self.recs.get(title["title"], [])
+
+    def details(self, kind, tmdb_id):
+        return {"kind": kind, "tmdb_id": tmdb_id, "title": f"Title {tmdb_id}", "year": None,
+                "poster_url": f"https://image.example/{tmdb_id}.jpg"}
 
 
 def show(tmdb_id, name=None, kind="tv"):

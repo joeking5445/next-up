@@ -31,3 +31,15 @@ TITLES_PER_SERVICE = 100
 # leaves room to run the sync more than once. Titles already scored are
 # never looked up again.
 SCORE_LOOKUPS_PER_SYNC = 400
+
+# YOUR CHANGE (phase 4a): how much each score counts toward a title's
+# quality. Only their sizes compared to each other matter: 50, 30, 20 means
+# Rotten Tomatoes counts most. Set one to 0 to ignore that score.
+SCORE_WEIGHTS = {
+    "rotten_tomatoes": 50,
+    "imdb": 30,
+    "metacritic": 20,
+}
+
+# How many picks to show.
+PICKS_COUNT = 10

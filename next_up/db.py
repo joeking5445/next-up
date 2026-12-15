@@ -14,6 +14,11 @@ Catalog tables (phase 3), refreshed by the sync:
 - arrivals: new and upcoming releases on your services
 - departures: titles that may leave your services soon
 
+Picks tables (phase 4a):
+- recommendation_links: TMDB's "people who liked X also liked Y", saved
+  for each title you loved or liked, so picks don't have to ask every time
+- link_fetches: when each title's links were last fetched
+
 Every table uses the same (kind, tmdb_id) pair to name a title, which is
 what lets phase 4 match your ratings to what's streaming.
 """
@@ -84,6 +89,19 @@ CREATE TABLE IF NOT EXISTS departures (
     service TEXT NOT NULL,
     leaving_date TEXT
 );
+CREATE TABLE IF NOT EXISTS recommendation_links (
+    from_kind TEXT NOT NULL,
+    from_tmdb_id INTEGER NOT NULL,
+    to_kind TEXT NOT NULL,
+    to_tmdb_id INTEGER NOT NULL,
+    PRIMARY KEY (from_kind, from_tmdb_id, to_kind, to_tmdb_id)
+);
+CREATE TABLE IF NOT EXISTS link_fetches (
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (kind, tmdb_id)
+);
 CREATE TABLE IF NOT EXISTS sync_runs (
     finished_at TEXT NOT NULL,
     watchmode_requests INTEGER NOT NULL,
@@ -126,10 +144,16 @@ def save_rating(conn, title, rating, viewer="me", replace=True):
     conn.commit()
 
 
-def rated_keys(conn, viewer="me"):
-    """Every title this viewer has already answered, including not seen."""
-    rows = conn.execute("SELECT kind, tmdb_id FROM ratings WHERE viewer = ?", (viewer,))
-    return {(row["kind"], row["tmdb_id"]) for row in rows}
+def rated_keys(conn, viewer="me", include_not_seen=True):
+    """Every title this viewer has already answered.
+
+    The tap grid skips "not seen" titles too, so they don't come back. The
+    picks screen keeps them, because an unseen title is a fine pick.
+    """
+    sql = "SELECT kind, tmdb_id FROM ratings WHERE viewer = ?"
+    if not include_not_seen:
+        sql += f" AND rating != '{NOT_SEEN}'"
+    return {(row["kind"], row["tmdb_id"]) for row in conn.execute(sql, (viewer,))}
 
 
 def taste_titles(conn, viewer="me", limit=None):
@@ -251,5 +275,68 @@ def catalog_summary(conn):
                   SUM(c.scores_checked_at IS NOT NULL) AS checked
            FROM availability a JOIN catalog c ON c.kind = a.kind AND c.tmdb_id = a.tmdb_id
            GROUP BY a.service ORDER BY a.service"""
+    )
+    return [dict(row) for row in rows]
+
+
+# Picks (phase 4a) -----------------------------------------------------------
+
+
+def links_fetched_at(conn, title):
+    row = conn.execute(
+        "SELECT fetched_at FROM link_fetches WHERE kind = ? AND tmdb_id = ?", (title["kind"], title["tmdb_id"])
+    ).fetchone()
+    return row["fetched_at"] if row else None
+
+
+def save_links(conn, title, recommendations):
+    """Replace one title's saved recommendations with a fresh list."""
+    conn.execute(
+        "DELETE FROM recommendation_links WHERE from_kind = ? AND from_tmdb_id = ?", (title["kind"], title["tmdb_id"])
+    )
+    for rec in recommendations:
+        # Saving the recommended title too gives the picks screen its poster.
+        save_title(conn, rec)
+        conn.execute(
+            "INSERT OR IGNORE INTO recommendation_links VALUES (?, ?, ?, ?)",
+            (title["kind"], title["tmdb_id"], rec["kind"], rec["tmdb_id"]),
+        )
+    conn.execute(
+        "INSERT OR REPLACE INTO link_fetches (kind, tmdb_id, fetched_at) VALUES (?, ?, ?)",
+        (title["kind"], title["tmdb_id"], now()),
+    )
+    conn.commit()
+
+
+def links_for(conn, viewer="me"):
+    """For each recommended title, which of your loved or liked titles point to it.
+
+    Returns {(kind, tmdb_id): [{"title": ..., "rating": ...}, ...]}.
+    """
+    rows = conn.execute(
+        """SELECT l.to_kind, l.to_tmdb_id, t.title, r.rating
+           FROM recommendation_links l
+           JOIN ratings r ON r.kind = l.from_kind AND r.tmdb_id = l.from_tmdb_id
+           JOIN titles t ON t.kind = l.from_kind AND t.tmdb_id = l.from_tmdb_id
+           WHERE r.viewer = ? AND r.rating IN (?, ?)""",
+        (viewer, *TASTE_DRIVERS),
+    )
+    links = {}
+    for row in rows:
+        links.setdefault((row["to_kind"], row["to_tmdb_id"]), []).append(
+            {"title": row["title"], "rating": row["rating"]}
+        )
+    return links
+
+
+def catalog_with_services(conn):
+    """Every title on your services, with its scores, services and poster."""
+    rows = conn.execute(
+        """SELECT c.kind, c.tmdb_id, c.title, c.year, c.imdb_score, c.rt_score, c.metacritic_score,
+                  GROUP_CONCAT(a.service, ', ') AS services, t.poster_url
+           FROM catalog c
+           JOIN availability a ON a.kind = c.kind AND a.tmdb_id = c.tmdb_id
+           LEFT JOIN titles t ON t.kind = c.kind AND t.tmdb_id = c.tmdb_id
+           GROUP BY c.kind, c.tmdb_id"""
     )
     return [dict(row) for row in rows]

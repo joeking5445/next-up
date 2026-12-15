@@ -68,3 +68,8 @@ class TmdbClient:
         """Titles TMDB recommends to people who liked this one."""
         payload = self._get(f"/{title['kind']}/{title['tmdb_id']}/recommendations")
         return parse_results(payload, title["kind"])
+
+    def details(self, kind, tmdb_id):
+        """One title's basic details, used to fill in a missing poster."""
+        found = parse_results({"results": [self._get(f"/{kind}/{tmdb_id}")]}, kind)
+        return found[0] if found else None

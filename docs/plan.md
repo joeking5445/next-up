@@ -9,7 +9,8 @@ Five phases. Each one ships as its own pull request and includes one small chang
 | 1. Setup | Repo, secrets guard, first score lookup, tests | Get the API keys, store them as secrets, run the lookup | What an API key is and why it never goes in a public repo |
 | 2. Taste builder | Tap grid and ratings, saved | Add five titles to `next_up/seeds.py` | Where ratings are saved and what one looks like |
 | 3. Catalog sync | Popular, new and leaving titles for my services, with scores. Run by hand for now | Add or remove a service in `MY_SERVICES` | Why the app saves a copy instead of asking live every time |
-| 4. Picks and deploy | Ranked picks plus the taste builder, both live behind a password, with the sync running nightly | Change the scoring weights and watch the ranking move | The ranking formula in one sentence |
+| 4a. Tonight's picks | Ranked picks with reasons, next to the taste builder, in the Codespace | Change `SCORE_WEIGHTS` and watch the ranking move | The ranking formula in one sentence |
+| 4b. Go live | Both screens online behind a password, sync running nightly | Set the password and check it on his phone | Where each part runs, and why |
 | 5. Feedback | Ratings after watching, weekly hit rate, two-viewer mode | Read the hit rate and decide one change | How I know whether the picks are good |
 
 ## Open questions
