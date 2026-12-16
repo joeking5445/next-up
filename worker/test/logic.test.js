@@ -57,3 +57,19 @@ test("pick lists", () => {
   assert.equal(pickList(null), "all");
   assert.equal(pickList("drop table"), "all");
 });
+
+test("dismissals: not interested is for good, not tonight is a week", async () => {
+  const { validateDismissal } = await import("../src/logic.js");
+  const now = new Date("2026-12-16T12:00:00Z");
+  const base = { kind: "movie", tmdb_id: 268, title: "Batman" };
+  assert.equal(validateDismissal({ ...base, reason: "not_interested" }, now).hidden_until, null);
+  assert.equal(validateDismissal({ ...base, reason: "not_tonight" }, now).hidden_until, "2026-12-23T12:00:00.000Z");
+  assert.throws(() => validateDismissal({ ...base, reason: "too_old" }, now), /Unknown reason/);
+  assert.throws(() => validateDismissal({ reason: "not_tonight" }, now), /needs a kind/);
+});
+
+test("validateTitle keeps only title fields", async () => {
+  const { validateTitle } = await import("../src/logic.js");
+  assert.deepEqual(validateTitle({ kind: "tv", tmdb_id: 1, title: "X", rating: "loved", extra: 1 }),
+    { kind: "tv", tmdb_id: 1, title: "X", year: null, poster_url: null });
+});

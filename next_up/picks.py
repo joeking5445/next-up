@@ -141,7 +141,7 @@ def build_picks(conn, client, viewer="me", kind=None, weights=SCORE_WEIGHTS, cou
     picks = rank(
         db.catalog_with_services(conn),
         db.links_for(conn, viewer),
-        db.rated_keys(conn, viewer, include_not_seen=False),
+        db.rated_keys(conn, viewer, include_not_seen=False) | db.hidden_keys(conn, viewer),
         weights, kind, count,
     )
     add_posters(conn, client, picks)

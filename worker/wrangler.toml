@@ -7,11 +7,17 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
-# Lets the Worker include next_up/static/index.html as text, so the
-# Codespace app and the website share one page.
+# Lets the Worker include the page and app files from next_up/static, so
+# the Codespace app and the website share them.
 [[rules]]
 type = "Text"
-globs = ["**/*.html"]
+globs = ["**/*.html", "**/*.webmanifest"]
+fallthrough = true
+
+# The app icons, included as raw bytes.
+[[rules]]
+type = "Data"
+globs = ["**/*.png"]
 fallthrough = true
 
 [[d1_databases]]

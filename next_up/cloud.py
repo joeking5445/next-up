@@ -4,15 +4,20 @@ D1 is SQLite running on Cloudflare, so the same tables work in both places.
 The nightly job copies everything down into a temporary file, runs the
 same Python code as in the Codespace, then copies the results back up.
 
-Two kinds of table, copied up in two different ways:
-- Tables the website writes to (ratings, titles) are merged: rows are added
-  or updated, never deleted. A rating made on the phone while the nightly
-  job is running is never lost.
+Three kinds of table:
+- Tables both write to (ratings, titles) are merged when copied up: rows
+  are added or updated, never deleted. A rating made on the phone while the
+  nightly job is running is never lost.
+- Tables only the website writes to (dismissals, watchlist) are copied down
+  so the ranking can use them, and never copied up, so removing something
+  from My list on the phone can't be undone by the job.
 - Tables only the nightly job writes to (everything else) are replaced
   whole, so they always match tonight's results.
 """
 
 import json
+import os
+import sys
 import urllib.request
 
 from next_up import db
@@ -27,7 +32,8 @@ REPLACED_TABLES = [
     "catalog", "availability", "arrivals", "departures", "recommendation_links",
     "link_fetches", "sync_runs", "picks", "grid_queue",
 ]
-ALL_TABLES = list(MERGED_TABLES) + REPLACED_TABLES
+WEBSITE_ONLY_TABLES = ["dismissals", "watchlist"]
+ALL_TABLES = list(MERGED_TABLES) + WEBSITE_ONLY_TABLES + REPLACED_TABLES
 
 
 class D1Client:
@@ -103,6 +109,8 @@ def copy_down(d1, conn):
 def copy_up(conn, d1):
     """Copy the local results up to D1: merge the website's tables, replace the rest."""
     for table in ALL_TABLES:
+        if table in WEBSITE_ONLY_TABLES:
+            continue
         cols = columns(conn, table)
         rows = [tuple(row) for row in conn.execute(f"SELECT {', '.join(cols)} FROM {table}")]
         if table in MERGED_TABLES:
@@ -110,3 +118,18 @@ def copy_up(conn, d1):
         else:
             d1.query(f"DELETE FROM {table}")
             insert_rows(d1.query, table, cols, rows)
+
+
+def main():
+    """Create any new tables in D1. The deploy workflow runs this before
+    putting a new website version live, so the website never asks for a
+    table that doesn't exist yet."""
+    env = os.environ
+    d1 = D1Client(env["CLOUDFLARE_ACCOUNT_ID"], env["D1_DATABASE_ID"], env["CLOUDFLARE_API_TOKEN"])
+    ensure_schema(d1)
+    print("Database tables are up to date.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

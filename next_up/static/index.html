@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Next Up</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Next Up">
+<meta name="theme-color" content="#2563eb">
 <style>
   :root { --bg: #fafaf9; --card: #fff; --text: #1c1917; --muted: #78716c; --line: #e7e5e4; --accent: #2563eb; --accent-bg: #eff6ff; }
   @media (prefers-color-scheme: dark) {
@@ -46,6 +51,11 @@
   .rank { color: var(--muted); font-weight: 400; }
   .service { font-size: 13px; color: var(--accent); }
   .error { color: #dc2626; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .reasons { display: grid; gap: 6px; margin-top: 8px; }
+  .reasons button { text-align: left; }
+  .reasons small { display: block; color: var(--muted); font-size: 12px; }
+  .warn { color: #b45309; font-size: 13px; }
   footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
 </style>
 </head>
@@ -53,6 +63,7 @@
 <main>
   <nav>
     <button type="button" id="tab-picks" class="on">Tonight's picks</button>
+    <button type="button" id="tab-list">My list</button>
     <button type="button" id="tab-taste">Build my taste</button>
   </nav>
   <h1 id="heading"></h1>
@@ -103,6 +114,14 @@
     return { kind, tmdb_id, title: name, year, poster_url };
   }
 
+  function post(path, body) {
+    return api(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
   function saveRatings(ratings) {
     return api("/api/ratings", {
       method: "POST",
@@ -112,14 +131,41 @@
   }
 
   function setTab(name) {
-    document.getElementById("tab-picks").classList.toggle("on", name === "picks");
-    document.getElementById("tab-taste").classList.toggle("on", name === "taste");
+    ["picks", "list", "taste"].forEach(tab => document.getElementById("tab-" + tab).classList.toggle("on", tab === name));
     errorBox.textContent = "";
     tasteBox.replaceChildren();
-    if (name === "picks") showPicks(); else showGrid().then(loadTaste);
+    if (name === "picks") showPicks();
+    else if (name === "list") showList();
+    else showGrid().then(loadTaste);
   }
   document.getElementById("tab-picks").onclick = () => setTab("picks");
+  document.getElementById("tab-list").onclick = () => setTab("list");
   document.getElementById("tab-taste").onclick = () => setTab("taste");
+
+  // Replace a card with a short note once it's been dealt with.
+  function settle(card, message) {
+    card.style.display = "block";
+    card.replaceChildren(el("p", { class: "muted" }, message));
+  }
+
+  // One-tap rating buttons; calls done(label) after saving.
+  function ratingRow(title, done) {
+    const row = el("div", { class: "rates" });
+    RATINGS.forEach(([key, label]) => {
+      const button = el("button", { class: "ghost", type: "button" }, label);
+      button.onclick = async () => {
+        try {
+          await saveRatings([{ ...cleanTitle(title), rating: key }]);
+        } catch (error) {
+          errorBox.textContent = error.message;
+          return;
+        }
+        done(label);
+      };
+      row.append(button);
+    });
+    return row;
+  }
 
   // Tonight's picks ---------------------------------------------------------
 
@@ -164,28 +210,102 @@
       el("p", {}, pick.reason),
       el("p", { class: "muted" }, pick.scores),
     );
-    const watched = el("button", { class: "ghost", type: "button" }, "Watched it? Rate it");
-    watched.onclick = () => {
-      const row = el("div", { class: "rates" });
-      RATINGS.forEach(([key, label]) => {
+    const actions = el("div", { class: "actions" });
+    const save = el("button", { class: "ghost", type: "button" }, "Save to My list");
+    const watched = el("button", { class: "ghost", type: "button" }, "Watched it");
+    const nope = el("button", { class: "ghost", type: "button" }, "Not for me");
+    const rateIt = () => actions.replaceWith(ratingRow(pick, label =>
+      settle(card, `Rated ${pick.title}: ${label}. Your next picks will learn from it.`)));
+    save.onclick = async () => {
+      try {
+        await post("/api/watchlist", cleanTitle(pick));
+      } catch (error) {
+        errorBox.textContent = error.message;
+        return;
+      }
+      settle(card, `Saved ${pick.title} to My list.`);
+    };
+    watched.onclick = rateIt;
+    nope.onclick = () => {
+      const reasons = el("div", { class: "reasons" });
+      reasons.append(el("p", { class: "muted", style: "margin:4px 0 0" }, "Why not?"));
+      [
+        ["not_interested", "Not interested", "Gone for good"],
+        ["not_tonight", "Not tonight", "Hidden for a week, then it can come back"],
+        ["watched", "Already watched it", "Rate it with one tap"],
+      ].forEach(([reason, label, hint]) => {
         const button = el("button", { class: "ghost", type: "button" }, label);
+        button.append(el("small", {}, hint));
         button.onclick = async () => {
+          if (reason === "watched") {
+            reasons.replaceWith(ratingRow(pick, l => settle(card, `Rated ${pick.title}: ${l}. Your next picks will learn from it.`)));
+            return;
+          }
           try {
-            await saveRatings([{ ...cleanTitle(pick), rating: key }]);
+            await post("/api/dismiss", { ...cleanTitle(pick), reason });
           } catch (error) {
             errorBox.textContent = error.message;
             return;
           }
-          card.style.display = "block";
-          card.replaceChildren(el("p", { class: "muted" }, `Rated ${pick.title}: ${label}. Your next picks will learn from it.`));
+          settle(card, reason === "not_tonight" ? `Hid ${pick.title} for a week.` : `Removed ${pick.title}. It won't come back.`);
         };
-        row.append(button);
+        reasons.append(button);
       });
-      watched.replaceWith(row);
+      actions.replaceWith(reasons);
     };
-    info.append(watched);
+    actions.append(save, watched, nope);
+    info.append(actions);
     card.append(poster(pick), info);
     return card;
+  }
+
+  // My list -----------------------------------------------------------------
+
+  async function showList() {
+    heading.textContent = "My list";
+    subhead.textContent = "Loading...";
+    view.replaceChildren();
+    let body;
+    try {
+      body = await api("/api/watchlist");
+    } catch (error) {
+      subhead.textContent = "";
+      errorBox.textContent = error.message;
+      return;
+    }
+    if (!body.items.length) {
+      subhead.textContent = "Nothing saved yet. Tap Save to My list on any pick.";
+      return;
+    }
+    subhead.textContent = "Saved for later. Rate one after watching and it comes off the list.";
+    const list = el("div");
+    body.items.forEach(item => {
+      const card = el("div", { class: "pick" });
+      const info = el("div");
+      const title = el("h3", {}, item.title + " ");
+      if (item.year) title.append(el("span", { class: "year" }, item.year));
+      info.append(title, el("p", { class: "service" }, item.services || "Not in this week's catalog"));
+      if (item.leaving_date) info.append(el("p", { class: "warn" }, `May leave by ${item.leaving_date}`));
+      const actions = el("div", { class: "actions" });
+      const watched = el("button", { class: "ghost", type: "button" }, "Watched it");
+      const remove = el("button", { class: "ghost", type: "button" }, "Remove");
+      watched.onclick = () => actions.replaceWith(ratingRow(item, label =>
+        settle(card, `Rated ${item.title}: ${label}. Off your list.`)));
+      remove.onclick = async () => {
+        try {
+          await post("/api/watchlist/remove", cleanTitle(item));
+        } catch (error) {
+          errorBox.textContent = error.message;
+          return;
+        }
+        settle(card, `Removed ${item.title} from My list.`);
+      };
+      actions.append(watched, remove);
+      info.append(actions);
+      card.append(poster(item), info);
+      list.append(card);
+    });
+    view.replaceChildren(list);
   }
 
   // Build my taste ----------------------------------------------------------

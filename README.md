@@ -6,7 +6,7 @@ Next Up recommends TV shows and movies that are streaming right now on my servic
 
 One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
 
-> Status: **Phase 4b, built.** Both screens work in a Codespace, and the online version (a Cloudflare Worker, a D1 database and a nightly job) is ready to switch on. See the [plan](docs/plan.md) and the [phase 4b plan](docs/phase-4b-plan.md).
+> Status: **Live, phase 5a.** Online behind a password and on my phone's home screen. Picks can be saved to My list or dismissed with a reason. See the [plan](docs/plan.md).
 
 ---
 
@@ -116,6 +116,16 @@ python -m next_up.picks          # or: python -m next_up.picks tv / movie
 
 **Your change for this phase:** change `SCORE_WEIGHTS` in `next_up/config.py`, rerun `python -m next_up.picks`, and watch the order shift.
 
+## Dismiss a pick, or save it for later (phase 5a)
+
+Every pick has three buttons:
+
+- **Save to My list.** Moves it to the **My list** tab, so you can keep browsing. My list shows where each title streams and warns you if it may leave soon. Rate it after watching and it comes off the list.
+- **Watched it.** One-tap rating, which feeds your taste profile.
+- **Not for me.** Asks why: **Not interested** (gone for good), **Not tonight** (hidden for a week), or **Already watched it** (rate it instead).
+
+Next: **Not my genre**, which teaches the ranking which genres to rank lower.
+
 ## Use it online (phase 4b)
 
 The online version has three parts:
@@ -144,8 +154,10 @@ A new rating hides that title right away; the order of picks is recalculated ove
 - [x] **Phase 2** Taste builder: tap grid and ratings, saved
 - [x] **Phase 3** Catalog sync: nightly new, leaving and scores for my services
 - [x] **Phase 4a** Tonight's picks, working in a Codespace
-- [ ] **Phase 4b** Both screens online behind a password, with the sync running nightly
-- [ ] **Phase 5** Feedback, weekly hit rate, two-viewer mode
+- [x] **Phase 4b** Both screens online behind a password, with the sync running nightly
+- [x] **Phase 5a** Dismiss a pick with a reason, My list, app icon
+- [ ] **Phase 5b** Not my genre
+- [ ] **Later** Weekly hit rate, two-viewer mode
 
 ## How this is built
 
