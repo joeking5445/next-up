@@ -7,10 +7,27 @@
 //   GET  /api/grid     the next tap-grid titles, minus anything answered
 //   GET  /api/profile  your rating counts and the titles steering picks
 //   POST /api/ratings  save ratings right away
+//   POST /api/dismiss  "not interested" or "not tonight" on a pick
+//   GET/POST /api/watchlist, POST /api/watchlist/remove  My list
 // Everything sits behind a password (the APP_PASSWORD secret).
 
 import PAGE from "../../next_up/static/index.html";
-import { isAuthorized, pickList, safeEqual, sessionToken, validateRatings } from "./logic.js";
+import TOUCH_ICON from "../../next_up/static/apple-touch-icon.png";
+import ICON_192 from "../../next_up/static/icon-192.png";
+import ICON_512 from "../../next_up/static/icon-512.png";
+import MANIFEST from "../../next_up/static/manifest.webmanifest";
+import {
+  isAuthorized, pickList, safeEqual, sessionToken, validateDismissal, validateRatings, validateTitle,
+} from "./logic.js";
+
+// Files anyone can load, even before signing in: the icon and app details,
+// so a phone can show the icon when it's added to the home screen.
+const PUBLIC_FILES = {
+  "/apple-touch-icon.png": [TOUCH_ICON, "image/png"],
+  "/icon-192.png": [ICON_192, "image/png"],
+  "/icon-512.png": [ICON_512, "image/png"],
+  "/manifest.webmanifest": [MANIFEST, "application/manifest+json"],
+};
 
 const VIEWER = "me";
 const PICKS_SHOWN = 10;
@@ -24,6 +41,10 @@ export default {
     }
     const url = new URL(request.url);
 
+    if (PUBLIC_FILES[url.pathname]) {
+      const [body, type] = PUBLIC_FILES[url.pathname];
+      return new Response(body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400" } });
+    }
     if (url.pathname === "/login") {
       return request.method === "POST" ? signIn(request, env) : loginPage();
     }
@@ -39,6 +60,10 @@ export default {
       if (url.pathname === "/api/grid") return json(await grid(env.DB));
       if (url.pathname === "/api/profile") return json(await profile(env.DB));
       if (url.pathname === "/api/ratings" && request.method === "POST") return saveRatings(request, env.DB);
+      if (url.pathname === "/api/dismiss" && request.method === "POST") return dismiss(request, env.DB);
+      if (url.pathname === "/api/watchlist" && request.method === "GET") return json(await watchlist(env.DB));
+      if (url.pathname === "/api/watchlist" && request.method === "POST") return addToWatchlist(request, env.DB);
+      if (url.pathname === "/api/watchlist/remove" && request.method === "POST") return removeFromWatchlist(request, env.DB);
     } catch (error) {
       return json({ error: `Something went wrong: ${error.message}` }, 500);
     }
@@ -50,11 +75,14 @@ async function picks(db, kind) {
   const { results } = await db.prepare(
     `SELECT p.kind, p.tmdb_id, p.title, p.year, p.poster_url, p.services, p.reason, p.scores
      FROM picks p
-     WHERE p.list = ?
-       AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.viewer = ? AND r.kind = p.kind
+     WHERE p.list = ?4
+       AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.viewer = ?1 AND r.kind = p.kind
                        AND r.tmdb_id = p.tmdb_id AND r.rating != 'not_seen')
-     ORDER BY p.position LIMIT ?`,
-  ).bind(pickList(kind), VIEWER, PICKS_SHOWN).all();
+       AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.viewer = ?1 AND d.kind = p.kind
+                       AND d.tmdb_id = p.tmdb_id AND (d.hidden_until IS NULL OR d.hidden_until > ?2))
+       AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.viewer = ?1 AND w.kind = p.kind AND w.tmdb_id = p.tmdb_id)
+     ORDER BY p.position LIMIT ?3`,
+  ).bind(VIEWER, new Date().toISOString(), PICKS_SHOWN, pickList(kind)).all();
   if (!results.length) {
     const any = await db.prepare("SELECT COUNT(*) AS n FROM picks").first();
     if (!any.n) {
@@ -111,9 +139,72 @@ async function saveRatings(request, db) {
     statements.push(db.prepare(
       "INSERT OR REPLACE INTO ratings (viewer, kind, tmdb_id, rating, rated_at) VALUES (?, ?, ?, ?, ?)",
     ).bind(VIEWER, item.kind, item.tmdb_id, item.rating, now));
+    if (item.rating !== "not_seen") {
+      // Watched it, so it comes off My list.
+      statements.push(db.prepare("DELETE FROM watchlist WHERE viewer = ? AND kind = ? AND tmdb_id = ?")
+        .bind(VIEWER, item.kind, item.tmdb_id));
+    }
   }
   if (statements.length) await db.batch(statements);
   return json({ saved: items.length });
+}
+
+function saveTitle(db, item) {
+  return db.prepare(
+    `INSERT INTO titles (kind, tmdb_id, title, year, poster_url) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (kind, tmdb_id) DO UPDATE SET title = excluded.title,
+       year = COALESCE(excluded.year, titles.year), poster_url = COALESCE(excluded.poster_url, titles.poster_url)`,
+  ).bind(item.kind, item.tmdb_id, item.title, item.year, item.poster_url);
+}
+
+// Read the request and check it. Throws if it isn't valid JSON or fails the check.
+async function readBody(request, check) {
+  return check(await request.json());
+}
+
+async function dismiss(request, db) {
+  let item;
+  try { item = await readBody(request, validateDismissal); } catch (error) { return json({ error: error.message }, 400); }
+  await db.batch([
+    saveTitle(db, item),
+    db.prepare(
+      "INSERT OR REPLACE INTO dismissals (viewer, kind, tmdb_id, reason, hidden_until, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    ).bind(VIEWER, item.kind, item.tmdb_id, item.reason, item.hidden_until, new Date().toISOString()),
+  ]);
+  return json({ dismissed: true });
+}
+
+async function addToWatchlist(request, db) {
+  let item;
+  try { item = await readBody(request, validateTitle); } catch (error) { return json({ error: error.message }, 400); }
+  await db.batch([
+    saveTitle(db, item),
+    db.prepare("INSERT OR IGNORE INTO watchlist (viewer, kind, tmdb_id, added_at) VALUES (?, ?, ?, ?)")
+      .bind(VIEWER, item.kind, item.tmdb_id, new Date().toISOString()),
+  ]);
+  return json({ saved: true });
+}
+
+async function removeFromWatchlist(request, db) {
+  let item;
+  try { item = await readBody(request, validateTitle); } catch (error) { return json({ error: error.message }, 400); }
+  await db.prepare("DELETE FROM watchlist WHERE viewer = ? AND kind = ? AND tmdb_id = ?")
+    .bind(VIEWER, item.kind, item.tmdb_id).run();
+  return json({ removed: true });
+}
+
+// My list, newest first, with where each title streams and whether it may leave.
+// Same query as watchlist_items() in next_up/db.py.
+async function watchlist(db) {
+  const { results } = await db.prepare(
+    `SELECT w.kind, w.tmdb_id, t.title, t.year, t.poster_url,
+            (SELECT GROUP_CONCAT(a.service, ', ') FROM availability a
+             WHERE a.kind = w.kind AND a.tmdb_id = w.tmdb_id) AS services,
+            (SELECT MIN(d.leaving_date) FROM departures d WHERE LOWER(d.title) = LOWER(t.title)) AS leaving_date
+     FROM watchlist w JOIN titles t ON t.kind = w.kind AND t.tmdb_id = w.tmdb_id
+     WHERE w.viewer = ? ORDER BY w.added_at DESC`,
+  ).bind(VIEWER).all();
+  return { items: results };
 }
 
 async function signIn(request, env) {

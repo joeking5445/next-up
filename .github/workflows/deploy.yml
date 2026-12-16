@@ -9,6 +9,7 @@ on:
     paths:
       - "worker/**"
       - "next_up/static/**"
+      - "next_up/db.py"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
@@ -23,6 +24,17 @@ jobs:
         run: echo "Cloudflare isn't set up yet. See docs/phase-4b-plan.md."
       - uses: actions/checkout@v4
         if: env.READY == 'true'
+      - uses: actions/setup-python@v5
+        if: env.READY == 'true'
+        with:
+          python-version: "3.12"
+      - name: Create any new database tables
+        if: env.READY == 'true'
+        run: python -m next_up.cloud
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
       - name: Fill in the database id
         if: env.READY == 'true'
         run: sed -i "s/D1_DATABASE_ID_PLACEHOLDER/${{ secrets.D1_DATABASE_ID }}/" worker/wrangler.toml

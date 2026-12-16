@@ -14,19 +14,35 @@ export function validateRatings(body) {
     if (!STORED_RATINGS.has(item.rating)) {
       throw new Error(`Unknown rating: ${item.rating}`);
     }
-    if (!KINDS.has(item.kind) || !Number.isInteger(item.tmdb_id) || !item.title) {
-      throw new Error("Each rating needs a kind, a tmdb_id and a title");
-    }
-    // Only these fields are kept; anything extra is dropped.
-    return {
-      kind: item.kind,
-      tmdb_id: item.tmdb_id,
-      title: String(item.title),
-      year: item.year == null ? null : String(item.year),
-      poster_url: item.poster_url || null,
-      rating: item.rating,
-    };
+    return { ...validateTitle(item), rating: item.rating };
   });
+}
+
+// Check a title and keep only its known fields; anything extra is dropped.
+export function validateTitle(item) {
+  if (!item || !KINDS.has(item.kind) || !Number.isInteger(item.tmdb_id) || !item.title) {
+    throw new Error("Each title needs a kind, a tmdb_id and a title");
+  }
+  return {
+    kind: item.kind,
+    tmdb_id: item.tmdb_id,
+    title: String(item.title),
+    year: item.year == null ? null : String(item.year),
+    poster_url: item.poster_url || null,
+  };
+}
+
+// "Not interested" hides a pick for good; "not tonight" for a week.
+// Same rules as DISMISS_REASONS in next_up/db.py.
+export const DISMISS_DAYS = { not_interested: null, not_tonight: 7 };
+
+export function validateDismissal(body, now = new Date()) {
+  if (!body || !(body.reason in DISMISS_DAYS)) {
+    throw new Error(`Unknown reason: ${body && body.reason}`);
+  }
+  const days = DISMISS_DAYS[body.reason];
+  const hiddenUntil = days ? new Date(now.getTime() + days * 86400000).toISOString() : null;
+  return { ...validateTitle(body), reason: body.reason, hidden_until: hiddenUntil };
 }
 
 // The value stored in the sign-in cookie. It's made from the password, so

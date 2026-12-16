@@ -11,7 +11,9 @@ Five phases. Each one ships as its own pull request and includes one small chang
 | 3. Catalog sync | Popular, new and leaving titles for my services, with scores. Run by hand for now | Add or remove a service in `MY_SERVICES` | Why the app saves a copy instead of asking live every time |
 | 4a. Tonight's picks | Ranked picks with reasons, next to the taste builder, in the Codespace | Change `SCORE_WEIGHTS` and watch the ranking move | The ranking formula in one sentence |
 | 4b. Go live | Both screens online behind a password, sync running nightly | Set the password and check it on his phone | Where each part runs, and why |
-| 5. Feedback | Ratings after watching, weekly hit rate, two-viewer mode | Read the hit rate and decide one change | How I know whether the picks are good |
+| 5a. Dismiss and My list | Not interested, Not tonight, Already watched, a My list tab, app icon | Use it for a week and say what's missing | Why website choices are copied down but never up |
+| 5b. Not my genre | Genres stored, a dismissed genre ranks lower | Pick the genres that are wrong for him | How a penalty changes the ranking |
+| Later | Weekly hit rate (a small eval), two-viewer mode | Read the hit rate and decide one change | How he knows the picks are good |
 
 ## Open questions
 

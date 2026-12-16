@@ -21,7 +21,15 @@ from next_up.candidates import build_grid
 from next_up.picks import build_picks
 from next_up.tmdb import TmdbClient
 
-PAGE = Path(__file__).parent / "static" / "index.html"
+STATIC = Path(__file__).parent / "static"
+PAGE = STATIC / "index.html"
+# Files anyone can load, even before signing in online: the icon and app details.
+PUBLIC_FILES = {
+    "/apple-touch-icon.png": "image/png",
+    "/icon-192.png": "image/png",
+    "/icon-512.png": "image/png",
+    "/manifest.webmanifest": "application/manifest+json",
+}
 VIEWER = "me"
 
 
@@ -38,11 +46,24 @@ def parse_ratings(body):
     for item in items:
         if item.get("rating") not in db.STORED_RATINGS:
             raise ValueError(f"Unknown rating: {item.get('rating')}")
-        if item.get("kind") not in ("tv", "movie") or not isinstance(item.get("tmdb_id"), int) or not item.get("title"):
-            raise ValueError("Each rating needs a kind, a tmdb_id and a title")
-        title = {field: item.get(field) for field in db.TITLE_FIELDS}
-        cleaned.append((title, item["rating"]))
+        cleaned.append((parse_title(item), item["rating"]))
     return cleaned
+
+
+def parse_title(item):
+    """Keep only the title fields, after checking the ones that must be there."""
+    if not isinstance(item, dict) or item.get("kind") not in ("tv", "movie") \
+            or not isinstance(item.get("tmdb_id"), int) or not item.get("title"):
+        raise ValueError("Each title needs a kind, a tmdb_id and a title")
+    return {field: item.get(field) for field in db.TITLE_FIELDS}
+
+
+def parse_dismissal(body):
+    """A title plus a reason: "not_interested" or "not_tonight"."""
+    data = json.loads(body or "{}")
+    if data.get("reason") not in db.DISMISS_REASONS:
+        raise ValueError(f"Unknown reason: {data.get('reason')}")
+    return parse_title(data), data["reason"]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -72,6 +93,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(502, {"error": f"Couldn't get recommendations from TMDB. Check TMDB_API_KEY. ({error})"})
         if self.path == "/":
             return self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        if self.path in PUBLIC_FILES:
+            return self.send(200, (STATIC / self.path.lstrip("/")).read_bytes(), PUBLIC_FILES[self.path])
+        if self.path == "/api/watchlist":
+            return self.send(200, {"items": db.watchlist_items(self.conn, VIEWER)})
         if self.path == "/api/grid":
             try:
                 return self.send(200, {"titles": build_grid(self.conn, self.client, VIEWER)})
@@ -86,16 +111,27 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "Not found"})
 
     def do_POST(self):
-        if self.path != "/api/ratings":
-            return self.send(404, {"error": "Not found"})
-        length = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         try:
-            items = parse_ratings(self.rfile.read(length))
+            if self.path == "/api/ratings":
+                items = parse_ratings(body)
+                for title, rating in items:
+                    db.save_rating(self.conn, title, rating, VIEWER)
+                return self.send(200, {"saved": len(items)})
+            if self.path == "/api/dismiss":
+                title, reason = parse_dismissal(body)
+                db.dismiss(self.conn, title, reason, VIEWER)
+                return self.send(200, {"dismissed": True})
+            if self.path == "/api/watchlist":
+                db.add_to_watchlist(self.conn, parse_title(json.loads(body or "{}")), VIEWER)
+                return self.send(200, {"saved": True})
+            if self.path == "/api/watchlist/remove":
+                title = parse_title(json.loads(body or "{}"))
+                db.remove_from_watchlist(self.conn, title["kind"], title["tmdb_id"], VIEWER)
+                return self.send(200, {"removed": True})
         except ValueError as error:
             return self.send(400, {"error": str(error)})
-        for title, rating in items:
-            db.save_rating(self.conn, title, rating, VIEWER)
-        self.send(200, {"saved": len(items)})
+        self.send(404, {"error": "Not found"})
 
 
 def main():

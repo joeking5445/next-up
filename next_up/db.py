@@ -23,12 +23,17 @@ Online tables (phase 4b), filled by the nightly job for the website:
 - picks: ranked picks, saved as three lists (all, tv, movie)
 - grid_queue: the next tap-grid titles
 
+Your choices on picks (phase 5a), written by the website:
+- dismissals: picks you said no to, and why ("not interested" is for good,
+  "not tonight" hides a pick for a week)
+- watchlist: titles you saved to My list
+
 Every table uses the same (kind, tmdb_id) pair to name a title, which is
 what lets phase 4 match your ratings to what's streaming.
 """
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from next_up.seeds import VALID_RATINGS
 
@@ -128,6 +133,22 @@ CREATE TABLE IF NOT EXISTS grid_queue (
     year TEXT,
     poster_url TEXT
 );
+CREATE TABLE IF NOT EXISTS dismissals (
+    viewer TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    hidden_until TEXT,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (viewer, kind, tmdb_id)
+);
+CREATE TABLE IF NOT EXISTS watchlist (
+    viewer TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (viewer, kind, tmdb_id)
+);
 CREATE TABLE IF NOT EXISTS sync_runs (
     finished_at TEXT NOT NULL,
     watchmode_requests INTEGER NOT NULL,
@@ -167,6 +188,10 @@ def save_rating(conn, title, rating, viewer="me", replace=True):
         f"{verb} INTO ratings (viewer, kind, tmdb_id, rating, rated_at) VALUES (?, ?, ?, ?, ?)",
         (viewer, title["kind"], title["tmdb_id"], rating, datetime.now(timezone.utc).isoformat()),
     )
+    if rating != NOT_SEEN:
+        # Watched it, so it comes off My list.
+        conn.execute("DELETE FROM watchlist WHERE viewer = ? AND kind = ? AND tmdb_id = ?",
+                     (viewer, title["kind"], title["tmdb_id"]))
     conn.commit()
 
 
@@ -390,3 +415,61 @@ def save_grid_queue(conn, titles):
         [(n, t["kind"], t["tmdb_id"], t["title"], t.get("year"), t.get("poster_url")) for n, t in enumerate(titles)],
     )
     conn.commit()
+
+
+# Dismissals and My list (phase 5a) ------------------------------------------
+
+DISMISS_REASONS = {"not_interested": None, "not_tonight": 7}  # days hidden; None means for good
+
+
+def dismiss(conn, title, reason, viewer="me"):
+    if reason not in DISMISS_REASONS:
+        raise ValueError(f"Unknown reason: {reason}")
+    days = DISMISS_REASONS[reason]
+    until = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat() if days else None
+    save_title(conn, title)
+    conn.execute(
+        "INSERT OR REPLACE INTO dismissals (viewer, kind, tmdb_id, reason, hidden_until, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (viewer, title["kind"], title["tmdb_id"], reason, until, now()),
+    )
+    conn.commit()
+
+
+def add_to_watchlist(conn, title, viewer="me"):
+    save_title(conn, title)
+    conn.execute(
+        "INSERT OR IGNORE INTO watchlist (viewer, kind, tmdb_id, added_at) VALUES (?, ?, ?, ?)",
+        (viewer, title["kind"], title["tmdb_id"], now()),
+    )
+    conn.commit()
+
+
+def remove_from_watchlist(conn, kind, tmdb_id, viewer="me"):
+    conn.execute("DELETE FROM watchlist WHERE viewer = ? AND kind = ? AND tmdb_id = ?", (viewer, kind, tmdb_id))
+    conn.commit()
+
+
+def hidden_keys(conn, viewer="me"):
+    """Titles to keep off the picks: dismissed (and still hidden) or on My list."""
+    rows = conn.execute(
+        """SELECT kind, tmdb_id FROM dismissals
+           WHERE viewer = ? AND (hidden_until IS NULL OR hidden_until > ?)
+           UNION SELECT kind, tmdb_id FROM watchlist WHERE viewer = ?""",
+        (viewer, now(), viewer),
+    )
+    return {(row["kind"], row["tmdb_id"]) for row in rows}
+
+
+def watchlist_items(conn, viewer="me"):
+    """My list, newest first, with where each title streams and whether it may leave."""
+    rows = conn.execute(
+        """SELECT w.kind, w.tmdb_id, t.title, t.year, t.poster_url,
+                  (SELECT GROUP_CONCAT(a.service, ', ') FROM availability a
+                   WHERE a.kind = w.kind AND a.tmdb_id = w.tmdb_id) AS services,
+                  (SELECT MIN(d.leaving_date) FROM departures d
+                   WHERE LOWER(d.title) = LOWER(t.title)) AS leaving_date
+           FROM watchlist w JOIN titles t ON t.kind = w.kind AND t.tmdb_id = w.tmdb_id
+           WHERE w.viewer = ? ORDER BY w.added_at DESC""",
+        (viewer,),
+    )
+    return [dict(row) for row in rows]
