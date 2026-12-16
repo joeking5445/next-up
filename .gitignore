@@ -18,3 +18,7 @@ venv/
 # Local data
 *.sqlite
 *.db
+
+# Cloudflare local files
+.wrangler/
+node_modules/

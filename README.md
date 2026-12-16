@@ -6,7 +6,7 @@ Next Up recommends TV shows and movies that are streaming right now on my servic
 
 One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
 
-> Status: **Phase 4a.** Both screens work in a Codespace: tonight's picks, ranked for my taste, and the taste builder. Next: putting them online for laptop and phone. See the [plan](docs/plan.md).
+> Status: **Phase 4b, built.** Both screens work in a Codespace, and the online version (a Cloudflare Worker, a D1 database and a nightly job) is ready to switch on. See the [plan](docs/plan.md) and the [phase 4b plan](docs/phase-4b-plan.md).
 
 ---
 
@@ -116,6 +116,16 @@ python -m next_up.picks          # or: python -m next_up.picks tv / movie
 
 **Your change for this phase:** change `SCORE_WEIGHTS` in `next_up/config.py`, rerun `python -m next_up.picks`, and watch the order shift.
 
+## Use it online (phase 4b)
+
+The online version has three parts:
+
+- **A Cloudflare Worker** (`worker/`) serves the same page behind a password and saves every tap right away.
+- **A Cloudflare D1 database** holds ratings, the catalog, ranked picks and tap-grid titles.
+- **A nightly GitHub Actions job** (`python -m next_up.nightly`) syncs services, ranks picks and prepares the tap grid, then saves the results to D1. Run it on demand from the **Actions** tab.
+
+A new rating hides that title right away; the order of picks is recalculated overnight. Setup steps are in the [go-live checklist](docs/phase-4b-plan.md#go-live-checklist).
+
 ## Stack
 
 | Layer | Choice | Why |
@@ -125,7 +135,7 @@ python -m next_up.picks          # or: python -m next_up.picks tv / movie
 | Taste data and posters | TMDB API | Genres, keywords, similar titles |
 | Scores | OMDb API | Rotten Tomatoes, IMDb and Metacritic in one call |
 | Local database | SQLite (built into Python) | Same engine as Cloudflare D1, so the data moves over as is |
-| App and database (phase 4) | Cloudflare Workers and D1 | Free tier, works on laptop and phone |
+| Website and database | Cloudflare Workers (JavaScript) and D1 | Free tier, works on laptop and phone, ranking stays in Python |
 | Automation and tests | GitHub Actions | Tests on every push, and the nightly job that updates the online app |
 
 ## Roadmap

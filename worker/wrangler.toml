@@ -1,0 +1,20 @@
+# Settings for the Next Up website on Cloudflare Workers.
+# The deploy workflow (.github/workflows/deploy.yml) fills in the database
+# id from a GitHub secret, so it never needs to live in this file.
+
+name = "next-up"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Lets the Worker include next_up/static/index.html as text, so the
+# Codespace app and the website share one page.
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "next-up"
+database_id = "D1_DATABASE_ID_PLACEHOLDER"

@@ -1,0 +1,40 @@
+name: Deploy website
+
+# Puts the website on Cloudflare whenever the website or the page changes on
+# main. Can also be run by hand from the Actions tab. Until Cloudflare is set
+# up, it says so and finishes without failing.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - "next_up/static/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - name: Skip until Cloudflare is set up
+        if: env.READY != 'true'
+        run: echo "Cloudflare isn't set up yet. See docs/phase-4b-plan.md."
+      - uses: actions/checkout@v4
+        if: env.READY == 'true'
+      - name: Fill in the database id
+        if: env.READY == 'true'
+        run: sed -i "s/D1_DATABASE_ID_PLACEHOLDER/${{ secrets.D1_DATABASE_ID }}/" worker/wrangler.toml
+      - name: Deploy to Cloudflare
+        if: env.READY == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          wranglerVersion: "4.173.1"
+          secrets: |
+            APP_PASSWORD
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
