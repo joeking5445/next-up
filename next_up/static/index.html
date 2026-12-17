@@ -31,8 +31,8 @@
   .tile.on { outline: 3px solid var(--accent); background: var(--accent-bg); }
   .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 16px 0; flex-wrap: wrap; }
   button.action { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-size: 15px; cursor: pointer; }
-  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
-  button.ghost.on { border-color: var(--accent); background: var(--accent-bg); }
+  button.ghost, a.ghost { display: inline-block; text-decoration: none; background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  .ghost.on { border-color: var(--accent); background: var(--accent-bg); }
   .rater { text-align: center; padding: 24px 0; }
   .rater img, .rater .noposter { width: 180px; margin: 0 auto; border-radius: 10px; }
   .rater h2 { font-size: 24px; margin: 12px 0 4px; font-weight: 600; }
@@ -56,6 +56,19 @@
   .reasons button { text-align: left; }
   .reasons small { display: block; color: var(--muted); font-size: 12px; }
   .warn { color: #b45309; font-size: 13px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--muted); }
+  .about { font-size: 14px; line-height: 1.45; margin: 4px 0 6px; }
+  .link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
+  .link:hover { text-decoration: underline; }
+  .clickable { cursor: pointer; }
+  .sheet { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .sheet-panel { background: var(--card); width: 100%; max-width: 640px; max-height: 85vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px 20px 24px; }
+  .sheet-grip { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
+  .sheet-panel h2 { margin: 0; font-size: 20px; font-weight: 600; }
+  .sheet-panel .about { font-size: 15px; line-height: 1.55; }
+  .chip-pick { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .chip-pick.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
   footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
 </style>
 </head>
@@ -148,6 +161,70 @@
     card.replaceChildren(el("p", { class: "muted" }, message));
   }
 
+  // Genre tags, from TMDB, if the title has them yet.
+  function genreTags(title) {
+    const tags = el("div", { class: "tags" });
+    genresOf(title).forEach(genre => tags.append(el("span", { class: "tag" }, genre)));
+    return tags;
+  }
+
+  function genresOf(title) {
+    return (title.genres || "").split(",").map(g => g.trim()).filter(Boolean);
+  }
+
+  // The description cut to about two lines, with an inline "more" link.
+  const SHORT_DESCRIPTION = 60;
+  function shortAbout(title) {
+    const about = el("p", { class: "about" });
+    if (!title.overview) return about;
+    const text = title.overview;
+    if (text.length <= SHORT_DESCRIPTION) {
+      about.textContent = text;
+      return about;
+    }
+    const cut = text.slice(0, SHORT_DESCRIPTION).replace(/\s+\S*$/, "");
+    const more = el("button", { class: "link", type: "button" }, "more");
+    more.onclick = () => openSheet(title);
+    about.append(cut + "\u2026 ", more);
+    return about;
+  }
+
+  // The details sheet: slides up over the list, closes back to the same spot.
+  function openSheet(title) {
+    const sheet = el("div", { class: "sheet" });
+    const panel = el("div", { class: "sheet-panel", role: "dialog", "aria-label": title.title });
+    const heading = el("h2", {}, title.title + " ");
+    if (title.year) heading.append(el("span", { class: "year" }, title.year));
+    const where = [title.services, title.length].filter(Boolean).join(" \u00b7 ");
+    panel.append(el("div", { class: "sheet-grip" }), heading);
+    if (where) panel.append(el("p", { class: "service" }, where));
+    panel.append(genreTags(title));
+    panel.append(el("p", { class: "about" }, title.overview || "No description yet. It's added after the next nightly update."));
+    if (title.reason) panel.append(el("p", {}, title.reason));
+    if (title.scores) panel.append(el("p", { class: "muted" }, title.scores));
+    const links = el("div", { class: "actions" });
+    if (title.trailer_url) links.append(el("a", { class: "ghost", href: title.trailer_url, target: "_blank", rel: "noopener" }, "Watch trailer"));
+    if (title.imdb_url) links.append(el("a", { class: "ghost", href: title.imdb_url, target: "_blank", rel: "noopener" }, "IMDb page"));
+    const close = el("button", { class: "action", type: "button", style: "width:100%;margin-top:16px" }, "Close");
+    const shut = () => { sheet.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); };
+    const onKey = event => { if (event.key === "Escape") shut(); };
+    close.onclick = shut;
+    sheet.onclick = event => { if (event.target === sheet) shut(); };
+    document.addEventListener("keydown", onKey);
+    panel.append(links, close);
+    sheet.append(panel);
+    document.body.style.overflow = "hidden";
+    document.body.append(sheet);
+    close.focus();
+  }
+
+  // Tapping the poster or the name opens the details sheet.
+  function opensSheet(node, title) {
+    node.classList.add("clickable");
+    node.onclick = () => openSheet(title);
+    return node;
+  }
+
   // One-tap rating buttons; calls done(label) after saving.
   function ratingRow(title, done) {
     const row = el("div", { class: "rates" });
@@ -205,8 +282,10 @@
     if (pick.year) title.append(el("span", { class: "year" }, pick.year));
     info.append(
       el("p", { class: "rank" }, `#${number}`),
-      title,
-      el("p", { class: "service" }, pick.services),
+      opensSheet(title, pick),
+      el("p", { class: "service" }, [pick.services, pick.length].filter(Boolean).join(" \u00b7 ")),
+      genreTags(pick),
+      shortAbout(pick),
       el("p", {}, pick.reason),
       el("p", { class: "muted" }, pick.scores),
     );
@@ -229,14 +308,20 @@
     nope.onclick = () => {
       const reasons = el("div", { class: "reasons" });
       reasons.append(el("p", { class: "muted", style: "margin:4px 0 0" }, "Why not?"));
-      [
+      const choices = [
         ["not_interested", "Not interested", "Gone for good"],
         ["not_tonight", "Not tonight", "Hidden for a week, then it can come back"],
         ["watched", "Already watched it", "Rate it with one tap"],
-      ].forEach(([reason, label, hint]) => {
+      ];
+      if (genresOf(pick).length) choices.unshift(["not_my_genre", "Not my genre", "Pick which one. It ranks lower from tomorrow"]);
+      choices.forEach(([reason, label, hint]) => {
         const button = el("button", { class: "ghost", type: "button" }, label);
         button.append(el("small", {}, hint));
         button.onclick = async () => {
+          if (reason === "not_my_genre") {
+            reasons.replaceWith(genrePicker(pick, card));
+            return;
+          }
           if (reason === "watched") {
             reasons.replaceWith(ratingRow(pick, l => settle(card, `Rated ${pick.title}: ${l}. Your next picks will learn from it.`)));
             return;
@@ -255,8 +340,42 @@
     };
     actions.append(save, watched, nope);
     info.append(actions);
-    card.append(poster(pick), info);
+    card.append(opensSheet(poster(pick), pick), info);
     return card;
+  }
+
+  // "Not my genre": tap the genres that are wrong, then Done.
+  function genrePicker(pick, card) {
+    const box = el("div", { class: "reasons" });
+    const chosen = new Set();
+    const row = el("div", { class: "rates" });
+    genresOf(pick).forEach(genre => {
+      const chip = el("button", { class: "chip-pick", type: "button", "aria-pressed": "false" }, genre);
+      chip.onclick = () => {
+        chosen.has(genre) ? chosen.delete(genre) : chosen.add(genre);
+        chip.classList.toggle("on");
+        chip.setAttribute("aria-pressed", String(chosen.has(genre)));
+        hint.textContent = "";
+      };
+      row.append(chip);
+    });
+    const hint = el("p", { class: "error", style: "margin:4px 0 0;font-size:13px" });
+    const done = el("button", { class: "action", type: "button", style: "justify-self:start" }, "Done");
+    done.onclick = async () => {
+      if (!chosen.size) {
+        hint.textContent = "Pick at least one genre.";
+        return;
+      }
+      try {
+        await post("/api/dismiss", { ...cleanTitle(pick), reason: "not_my_genre", genres: [...chosen] });
+      } catch (error) {
+        errorBox.textContent = error.message;
+        return;
+      }
+      settle(card, `Removed ${pick.title}. ${[...chosen].join(" and ")} will rank lower from tomorrow.`);
+    };
+    box.append(el("p", { class: "muted", style: "margin:4px 0 0" }, "Which genre is wrong for you?"), row, hint, done);
+    return box;
   }
 
   // My list -----------------------------------------------------------------
@@ -284,7 +403,8 @@
       const info = el("div");
       const title = el("h3", {}, item.title + " ");
       if (item.year) title.append(el("span", { class: "year" }, item.year));
-      info.append(title, el("p", { class: "service" }, item.services || "Not in this week's catalog"));
+      info.append(opensSheet(title, item), el("p", { class: "service" }, item.services || "Not in this week's catalog"));
+      info.append(genreTags(item), shortAbout(item));
       if (item.leaving_date) info.append(el("p", { class: "warn" }, `May leave by ${item.leaving_date}`));
       const actions = el("div", { class: "actions" });
       const watched = el("button", { class: "ghost", type: "button" }, "Watched it");
@@ -302,7 +422,7 @@
       };
       actions.append(watched, remove);
       info.append(actions);
-      card.append(poster(item), info);
+      card.append(opensSheet(poster(item), item), info);
       list.append(card);
     });
     view.replaceChildren(list);
@@ -324,6 +444,25 @@
     const chips = el("div", { class: "chips" });
     profile.taste.forEach(title => chips.append(el("span", { class: "chip" }, title.title)));
     tasteBox.append(counts, el("p", { class: "muted" }, "Titles steering your picks (loved and liked):"), chips);
+    if ((profile.disliked_genres || []).length) {
+      const genres = el("div", { class: "chips" });
+      profile.disliked_genres.forEach(genre => {
+        const chip = el("span", { class: "chip" }, genre + " ");
+        const undo = el("button", { class: "link", type: "button", "aria-label": `Undo ${genre}` }, "undo");
+        undo.onclick = async () => {
+          try {
+            await post("/api/genres/remove", { genre });
+          } catch (error) {
+            errorBox.textContent = error.message;
+            return;
+          }
+          chip.remove();
+        };
+        chip.append(undo);
+        genres.append(chip);
+      });
+      tasteBox.append(el("p", { class: "muted" }, "Genres you turned down (they rank at half their score):"), genres);
+    }
   }
 
   async function showGrid() {

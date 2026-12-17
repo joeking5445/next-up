@@ -27,6 +27,11 @@ Your choices on picks (phase 5a), written by the website:
 - dismissals: picks you said no to, and why ("not interested" is for good,
   "not tonight" hides a pick for a week)
 - watchlist: titles you saved to My list
+- genre_dislikes: genres you turned down with "Not my genre"
+
+Details (phase 5b), filled by the nightly job:
+- title_details: description, genres, trailer, IMDb id and length, looked
+  up once per title on TMDB
 
 Every table uses the same (kind, tmdb_id) pair to name a title, which is
 what lets phase 4 match your ratings to what's streaming.
@@ -148,6 +153,23 @@ CREATE TABLE IF NOT EXISTS watchlist (
     tmdb_id INTEGER NOT NULL,
     added_at TEXT NOT NULL,
     PRIMARY KEY (viewer, kind, tmdb_id)
+);
+CREATE TABLE IF NOT EXISTS title_details (
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    overview TEXT,
+    genres TEXT,
+    imdb_id TEXT,
+    trailer_key TEXT,
+    length TEXT,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (kind, tmdb_id)
+);
+CREATE TABLE IF NOT EXISTS genre_dislikes (
+    viewer TEXT NOT NULL,
+    genre TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (viewer, genre)
 );
 CREATE TABLE IF NOT EXISTS sync_runs (
     finished_at TEXT NOT NULL,
@@ -419,12 +441,18 @@ def save_grid_queue(conn, titles):
 
 # Dismissals and My list (phase 5a) ------------------------------------------
 
-DISMISS_REASONS = {"not_interested": None, "not_tonight": 7}  # days hidden; None means for good
+DISMISS_REASONS = {"not_interested": None, "not_tonight": 7, "not_my_genre": None}  # days hidden; None means for good
 
 
-def dismiss(conn, title, reason, viewer="me"):
+def dismiss(conn, title, reason, viewer="me", genres=()):
+    """Hide a pick. "Not my genre" also turns down the genres you picked."""
     if reason not in DISMISS_REASONS:
         raise ValueError(f"Unknown reason: {reason}")
+    if reason == "not_my_genre" and not genres:
+        raise ValueError("Pick at least one genre")
+    for genre in genres:
+        conn.execute("INSERT OR IGNORE INTO genre_dislikes (viewer, genre, created_at) VALUES (?, ?, ?)",
+                     (viewer, genre, now()))
     days = DISMISS_REASONS[reason]
     until = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat() if days else None
     save_title(conn, title)
@@ -473,3 +501,39 @@ def watchlist_items(conn, viewer="me"):
         (viewer,),
     )
     return [dict(row) for row in rows]
+
+
+# Details and genres (phase 5b) ----------------------------------------------
+
+DETAIL_FIELDS = ("overview", "genres", "imdb_id", "trailer_key", "length")
+
+
+def details_for(conn, keys):
+    """Saved details for these titles, as {(kind, tmdb_id): {...}}."""
+    found = {}
+    for kind, tmdb_id in keys:
+        row = conn.execute(
+            f"SELECT {', '.join(DETAIL_FIELDS)} FROM title_details WHERE kind = ? AND tmdb_id = ?", (kind, tmdb_id)
+        ).fetchone()
+        if row:
+            found[(kind, tmdb_id)] = dict(row)
+    return found
+
+
+def save_details(conn, details):
+    conn.execute(
+        f"""INSERT OR REPLACE INTO title_details (kind, tmdb_id, {', '.join(DETAIL_FIELDS)}, fetched_at)
+            VALUES (?, ?, {', '.join('?' for _ in DETAIL_FIELDS)}, ?)""",
+        (details["kind"], details["tmdb_id"], *(details.get(f) for f in DETAIL_FIELDS), now()),
+    )
+    save_title(conn, details)
+    conn.commit()
+
+
+def disliked_genres(conn, viewer="me"):
+    return {row["genre"] for row in conn.execute("SELECT genre FROM genre_dislikes WHERE viewer = ?", (viewer,))}
+
+
+def undo_genre(conn, genre, viewer="me"):
+    conn.execute("DELETE FROM genre_dislikes WHERE viewer = ? AND genre = ?", (viewer, genre))
+    conn.commit()

@@ -32,17 +32,32 @@ export function validateTitle(item) {
   };
 }
 
-// "Not interested" hides a pick for good; "not tonight" for a week.
-// Same rules as DISMISS_REASONS in next_up/db.py.
-export const DISMISS_DAYS = { not_interested: null, not_tonight: 7 };
+// "Not interested" and "not my genre" hide a pick for good; "not tonight"
+// for a week. Same rules as DISMISS_REASONS in next_up/db.py.
+export const DISMISS_DAYS = { not_interested: null, not_tonight: 7, not_my_genre: null };
 
 export function validateDismissal(body, now = new Date()) {
   if (!body || !(body.reason in DISMISS_DAYS)) {
     throw new Error(`Unknown reason: ${body && body.reason}`);
   }
+  const genres = body.genres || [];
+  if (!Array.isArray(genres) || genres.length > 10
+      || !genres.every((g) => typeof g === "string" && g.length > 0 && g.length <= 40)) {
+    throw new Error("Genres must be a short list of names");
+  }
+  if (body.reason === "not_my_genre" && !genres.length) throw new Error("Pick at least one genre");
   const days = DISMISS_DAYS[body.reason];
   const hiddenUntil = days ? new Date(now.getTime() + days * 86400000).toISOString() : null;
-  return { ...validateTitle(body), reason: body.reason, hidden_until: hiddenUntil };
+  return { ...validateTitle(body), reason: body.reason, hidden_until: hiddenUntil, genres };
+}
+
+// Links for the details sheet, from what the nightly job saved.
+export function withLinks(row) {
+  return {
+    ...row,
+    trailer_url: row.trailer_key ? `https://www.youtube.com/watch?v=${row.trailer_key}` : null,
+    imdb_url: row.imdb_id ? `https://www.imdb.com/title/${row.imdb_id}/` : null,
+  };
 }
 
 // The value stored in the sign-in cookie. It's made from the password, so

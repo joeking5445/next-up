@@ -73,3 +73,21 @@ test("validateTitle keeps only title fields", async () => {
   assert.deepEqual(validateTitle({ kind: "tv", tmdb_id: 1, title: "X", rating: "loved", extra: 1 }),
     { kind: "tv", tmdb_id: 1, title: "X", year: null, poster_url: null });
 });
+
+test("not my genre needs genres, and genres are checked", async () => {
+  const { validateDismissal } = await import("../src/logic.js");
+  const base = { kind: "tv", tmdb_id: 1, title: "X" };
+  assert.deepEqual(validateDismissal({ ...base, reason: "not_my_genre", genres: ["Animation"] }).genres, ["Animation"]);
+  assert.equal(validateDismissal({ ...base, reason: "not_my_genre", genres: ["Animation"] }).hidden_until, null);
+  assert.throws(() => validateDismissal({ ...base, reason: "not_my_genre" }), /at least one genre/);
+  assert.throws(() => validateDismissal({ ...base, reason: "not_my_genre", genres: [42] }), /short list/);
+  assert.deepEqual(validateDismissal({ ...base, reason: "not_tonight" }).genres, []);
+});
+
+test("trailer and IMDb links", async () => {
+  const { withLinks } = await import("../src/logic.js");
+  const row = withLinks({ trailer_key: "abc", imdb_id: "tt0903747" });
+  assert.equal(row.trailer_url, "https://www.youtube.com/watch?v=abc");
+  assert.equal(row.imdb_url, "https://www.imdb.com/title/tt0903747/");
+  assert.equal(withLinks({}).trailer_url, null);
+});

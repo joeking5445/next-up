@@ -30,9 +30,9 @@ MAX_PARAMS = 100
 MERGED_TABLES = {"ratings": "INSERT OR IGNORE", "titles": "INSERT OR REPLACE"}
 REPLACED_TABLES = [
     "catalog", "availability", "arrivals", "departures", "recommendation_links",
-    "link_fetches", "sync_runs", "picks", "grid_queue",
+    "link_fetches", "sync_runs", "picks", "grid_queue", "title_details",
 ]
-WEBSITE_ONLY_TABLES = ["dismissals", "watchlist"]
+WEBSITE_ONLY_TABLES = ["dismissals", "watchlist", "genre_dislikes"]
 ALL_TABLES = list(MERGED_TABLES) + WEBSITE_ONLY_TABLES + REPLACED_TABLES
 
 

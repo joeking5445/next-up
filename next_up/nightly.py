@@ -7,7 +7,8 @@ It can also be started by hand from GitHub's Actions tab.
 
 1. Copy the database down from Cloudflare D1 into a temporary file.
 2. Sync your services and look up scores (same as python -m next_up.sync).
-3. Rank picks three ways (all, shows, movies) and prepare tap-grid titles.
+3. Rank picks three ways (all, shows, movies), look up descriptions and
+   genres for them and for My list, and prepare tap-grid titles.
 4. Copy the results back up to D1.
 """
 
@@ -19,7 +20,7 @@ import urllib.error
 from next_up import cloud, db
 from next_up.candidates import build_grid
 from next_up.config import GRID_QUEUE_SIZE, PICKS_STORED
-from next_up.picks import build_picks
+from next_up.picks import add_details, build_picks
 from next_up.sync import omdb_scores, run_sync
 from next_up.tmdb import TmdbClient
 from next_up.watchmode import WatchmodeClient
@@ -39,6 +40,9 @@ def prepare(conn, tmdb, log=print):
     grid = build_grid(conn, tmdb, size=GRID_QUEUE_SIZE)
     db.save_grid_queue(conn, grid)
     log(f"  tap grid: {len(grid)} titles ready")
+    saved = db.watchlist_items(conn)
+    add_details(conn, tmdb, saved)
+    log(f"  My list: details for {len(saved)} titles")
 
 
 def run_nightly(d1, conn, watchmode, score_lookup, tmdb, log=print):

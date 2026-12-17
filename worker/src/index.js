@@ -17,8 +17,11 @@ import ICON_192 from "../../next_up/static/icon-192.png";
 import ICON_512 from "../../next_up/static/icon-512.png";
 import MANIFEST from "../../next_up/static/manifest.webmanifest";
 import {
-  isAuthorized, pickList, safeEqual, sessionToken, validateDismissal, validateRatings, validateTitle,
+  isAuthorized, pickList, safeEqual, sessionToken, validateDismissal, validateRatings, validateTitle, withLinks,
 } from "./logic.js";
+
+// The detail columns the page shows, from the nightly job's TMDB lookups.
+const DETAILS = "td.overview, td.genres, td.trailer_key, td.imdb_id, td.length";
 
 // Files anyone can load, even before signing in: the icon and app details,
 // so a phone can show the icon when it's added to the home screen.
@@ -64,6 +67,7 @@ export default {
       if (url.pathname === "/api/watchlist" && request.method === "GET") return json(await watchlist(env.DB));
       if (url.pathname === "/api/watchlist" && request.method === "POST") return addToWatchlist(request, env.DB);
       if (url.pathname === "/api/watchlist/remove" && request.method === "POST") return removeFromWatchlist(request, env.DB);
+      if (url.pathname === "/api/genres/remove" && request.method === "POST") return undoGenre(request, env.DB);
     } catch (error) {
       return json({ error: `Something went wrong: ${error.message}` }, 500);
     }
@@ -73,8 +77,9 @@ export default {
 
 async function picks(db, kind) {
   const { results } = await db.prepare(
-    `SELECT p.kind, p.tmdb_id, p.title, p.year, p.poster_url, p.services, p.reason, p.scores
+    `SELECT p.kind, p.tmdb_id, p.title, p.year, p.poster_url, p.services, p.reason, p.scores, ${DETAILS}
      FROM picks p
+     LEFT JOIN title_details td ON td.kind = p.kind AND td.tmdb_id = p.tmdb_id
      WHERE p.list = ?4
        AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.viewer = ?1 AND r.kind = p.kind
                        AND r.tmdb_id = p.tmdb_id AND r.rating != 'not_seen')
@@ -90,7 +95,7 @@ async function picks(db, kind) {
         message: "No picks yet. They're prepared overnight. To make them now, run the Nightly workflow on GitHub." };
     }
   }
-  return { picks: results };
+  return { picks: results.map(withLinks) };
 }
 
 async function grid(db) {
@@ -118,7 +123,10 @@ async function profile(db) {
      WHERE r.viewer = ? AND r.rating IN ('loved', 'liked')
      ORDER BY r.rating = 'loved' DESC, r.rated_at DESC`,
   ).bind(VIEWER).all();
-  return { counts, taste };
+  const { results: genres } = await db.prepare(
+    "SELECT genre FROM genre_dislikes WHERE viewer = ? ORDER BY genre",
+  ).bind(VIEWER).all();
+  return { counts, taste, disliked_genres: genres.map((row) => row.genre) };
 }
 
 async function saveRatings(request, db) {
@@ -165,13 +173,24 @@ async function readBody(request, check) {
 async function dismiss(request, db) {
   let item;
   try { item = await readBody(request, validateDismissal); } catch (error) { return json({ error: error.message }, 400); }
+  const now = new Date().toISOString();
   await db.batch([
     saveTitle(db, item),
     db.prepare(
       "INSERT OR REPLACE INTO dismissals (viewer, kind, tmdb_id, reason, hidden_until, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-    ).bind(VIEWER, item.kind, item.tmdb_id, item.reason, item.hidden_until, new Date().toISOString()),
+    ).bind(VIEWER, item.kind, item.tmdb_id, item.reason, item.hidden_until, now),
+    ...item.genres.map((genre) => db.prepare(
+      "INSERT OR IGNORE INTO genre_dislikes (viewer, genre, created_at) VALUES (?, ?, ?)",
+    ).bind(VIEWER, genre, now)),
   ]);
   return json({ dismissed: true });
+}
+
+async function undoGenre(request, db) {
+  const body = await request.json().catch(() => ({}));
+  if (typeof body.genre !== "string" || !body.genre) return json({ error: "Which genre?" }, 400);
+  await db.prepare("DELETE FROM genre_dislikes WHERE viewer = ? AND genre = ?").bind(VIEWER, body.genre).run();
+  return json({ removed: true });
 }
 
 async function addToWatchlist(request, db) {
@@ -197,14 +216,15 @@ async function removeFromWatchlist(request, db) {
 // Same query as watchlist_items() in next_up/db.py.
 async function watchlist(db) {
   const { results } = await db.prepare(
-    `SELECT w.kind, w.tmdb_id, t.title, t.year, t.poster_url,
+    `SELECT w.kind, w.tmdb_id, t.title, t.year, t.poster_url, ${DETAILS},
             (SELECT GROUP_CONCAT(a.service, ', ') FROM availability a
              WHERE a.kind = w.kind AND a.tmdb_id = w.tmdb_id) AS services,
             (SELECT MIN(d.leaving_date) FROM departures d WHERE LOWER(d.title) = LOWER(t.title)) AS leaving_date
      FROM watchlist w JOIN titles t ON t.kind = w.kind AND t.tmdb_id = w.tmdb_id
+     LEFT JOIN title_details td ON td.kind = w.kind AND td.tmdb_id = w.tmdb_id
      WHERE w.viewer = ? ORDER BY w.added_at DESC`,
   ).bind(VIEWER).all();
-  return { items: results };
+  return { items: results.map(withLinks) };
 }
 
 async function signIn(request, env) {
