@@ -96,6 +96,8 @@
   let grid = [];
   let picked = new Set();
   let pickKind = "";
+  let pickFilter = "";
+  let quickFilters = null;
 
   // Make an element with its text set safely (never HTML from the internet).
   function el(tag, attrs = {}, text = "") {
@@ -252,7 +254,11 @@
     view.replaceChildren();
     let body;
     try {
-      body = await api("/api/picks" + (pickKind ? `?kind=${pickKind}` : ""));
+      if (quickFilters === null) quickFilters = (await api("/api/filters")).filters;
+      const params = new URLSearchParams();
+      if (pickKind) params.set("kind", pickKind);
+      if (pickFilter) params.set("filter", pickFilter);
+      body = await api("/api/picks" + (params.toString() ? `?${params}` : ""));
     } catch (error) {
       subhead.textContent = "";
       errorBox.textContent = error.message;
@@ -262,17 +268,30 @@
       subhead.textContent = body.message || "No titles from your services yet.";
       return;
     }
-    subhead.textContent = "Ranked by quality and how well each one fits your taste.";
-    const filters = el("div", { class: "rates" });
+    const chosen = quickFilters.find(f => f.key === pickFilter);
+    subhead.textContent = chosen
+      ? `Best ${chosen.label.toLowerCase()} picks for you, ranked by quality and taste.`
+      : "Ranked by quality and how well each one fits your taste.";
+    const kinds = el("div", { class: "rates" });
     [["", "All"], ["tv", "Shows"], ["movie", "Movies"]].forEach(([kind, label]) => {
-      const button = el("button", { class: "ghost" + (pickKind === kind ? " on" : ""), type: "button" }, label);
+      const button = el("button", { class: "ghost" + (pickKind === kind ? " on" : ""), type: "button", "aria-pressed": String(pickKind === kind) }, label);
       button.onclick = () => { pickKind = kind; showPicks(); };
-      filters.append(button);
+      kinds.append(button);
+    });
+    const moods = el("div", { class: "rates", style: "margin-top:8px" });
+    [{ key: "", label: "Anything" }, ...quickFilters].forEach(({ key, label }) => {
+      const chip = el("button", { class: "chip-pick" + (pickFilter === key ? " on" : ""), type: "button", "aria-pressed": String(pickFilter === key) }, label);
+      chip.onclick = () => { pickFilter = key; showPicks(); };
+      moods.append(chip);
     });
     const list = el("div", { style: "margin-top:16px" });
     body.picks.forEach((pick, index) => list.append(pickCard(pick, index + 1)));
-    if (!body.picks.length) list.append(el("p", { class: "muted" }, "Nothing to show. Try another filter."));
-    view.replaceChildren(filters, list);
+    if (!body.picks.length) {
+      list.append(el("p", { class: "muted" }, chosen
+        ? `No ${chosen.label.toLowerCase()} picks yet. New chips fill in after the nightly update.`
+        : "Nothing to show. Try another filter."));
+    }
+    view.replaceChildren(kinds, moods, list);
   }
 
   function pickCard(pick, number) {

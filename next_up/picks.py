@@ -3,6 +3,7 @@
     python -m next_up.picks            your top 10
     python -m next_up.picks tv         shows only
     python -m next_up.picks movie      movies only
+    python -m next_up.picks music      one quick filter (any key in QUICK_FILTERS)
 
 Each title on your services gets two numbers:
 - Quality (0 to 100): Rotten Tomatoes, IMDb and Metacritic combined, using
@@ -24,7 +25,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 from next_up import db
-from next_up.config import PICKS_COUNT, SCORE_WEIGHTS
+from next_up.config import PICKS_COUNT, QUICK_FILTERS, SCORE_WEIGHTS
+from next_up.filters import matches
 from next_up.tmdb import TmdbClient
 
 # Points toward a taste match from each title that points to a pick.
@@ -152,7 +154,8 @@ def add_details(conn, client, titles):
     saved = db.details_for(conn, keys)
     for title in titles:
         key = (title["kind"], title["tmdb_id"])
-        if key not in saved:
+        # Titles saved before keywords existed are looked up once more.
+        if key not in saved or saved[key].get("keywords") is None:
             found = client.details(*key)
             if found:
                 db.save_details(conn, found)
@@ -165,13 +168,18 @@ def add_details(conn, client, titles):
     return titles
 
 
-def build_picks(conn, client, viewer="me", kind=None, weights=SCORE_WEIGHTS, count=PICKS_COUNT):
+def build_picks(conn, client, viewer="me", kind=None, weights=SCORE_WEIGHTS, count=PICKS_COUNT, filter_key=None):
     refresh_links(conn, client, viewer)
     links = db.links_for(conn, viewer)
     excluded = db.rated_keys(conn, viewer, include_not_seen=False) | db.hidden_keys(conn, viewer)
+    catalog = db.catalog_with_services(conn)
+    if filter_key:
+        # A chip needs genres and keywords for every title, not just the top ones.
+        add_details(conn, client, catalog)
+        catalog = [title for title in catalog if matches(title, QUICK_FILTERS[filter_key])]
     # Rank once, look up genres for the best candidates, then rank those
     # again with your turned-down genres counting half.
-    pool = rank(db.catalog_with_services(conn), links, excluded, weights, kind, count * POOL_FACTOR)
+    pool = rank(catalog, links, excluded, weights, kind, count * POOL_FACTOR)
     add_details(conn, client, pool)
     return rank(pool, links, excluded, weights, kind, count, db.disliked_genres(conn, viewer))
 
@@ -181,13 +189,15 @@ def main():
     if not api_key:
         print("Set TMDB_API_KEY first.")
         return 1
-    kind = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in ("tv", "movie") else None
+    args = sys.argv[1:]
+    kind = next((a for a in args if a in ("tv", "movie")), None)
+    filter_key = next((a for a in args if a in QUICK_FILTERS), None)
     conn = db.connect(os.environ.get("NEXT_UP_DB", db.DEFAULT_PATH))
     if not db.catalog_with_services(conn):
         print("No titles from your services yet. Run the sync first: python -m next_up.sync")
         return 1
     print(f"Weights: {SCORE_WEIGHTS}\n")
-    for number, pick in enumerate(build_picks(conn, TmdbClient(api_key), kind=kind), start=1):
+    for number, pick in enumerate(build_picks(conn, TmdbClient(api_key), kind=kind, filter_key=filter_key), start=1):
         year = f" ({pick['year']})" if pick["year"] else ""
         print(f"{number:>2}. {pick['title']}{year} on {pick['services']}")
         print(f"    Score {pick['score']}: quality {pick['quality']}, raised {pick['match']}% by taste match")

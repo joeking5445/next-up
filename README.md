@@ -6,7 +6,7 @@ Next Up recommends TV shows and movies that are streaming right now on my servic
 
 One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
 
-> Status: **Live, phase 5b.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be saved to My list, or dismissed with a reason, including Not my genre. See the [plan](docs/plan.md).
+> Status: **Live, phase 5c.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be filtered by mood, saved to My list, or dismissed with a reason. See the [plan](docs/plan.md).
 
 ---
 
@@ -130,7 +130,15 @@ Every pick has three buttons:
 - **Not my genre** is the first choice under Not for me. Tap the genres that are wrong for you. Titles in those genres rank at **half their score** from the next morning. They're not banned, so a great one can still get through. Undo a genre in **Build my taste**.
 - Details come from TMDB. The nightly job looks each title up once and saves it.
 
-Next: quick filters (Documentary, Music, Feel-good), then **Ask Next Up**, where you type what you're in the mood for.
+## Quick filters (phase 5c)
+
+Under All, Shows and Movies is a row of chips: **Anything**, **Documentary**, **Sports**, **Music** and **Feel-good**. Each chip shows the best picks of that kind, ranked the same way as always.
+
+A title fits a chip if it has one of the chip's genres, or a TMDB keyword with one of the chip's words in it. "Feel-good" also skips anything tagged Crime, Horror, Thriller or War.
+
+**Your change for this phase:** the chips are defined in `QUICK_FILTERS` in `next_up/config.py`. Add one (say, "True crime" or "Space"), and it appears on your phone after the next nightly run.
+
+Next: **Ask Next Up**, where you type what you're in the mood for.
 
 ## Use it online (phase 4b)
 
@@ -163,7 +171,7 @@ A new rating hides that title right away; the order of picks is recalculated ove
 - [x] **Phase 4b** Both screens online behind a password, with the sync running nightly
 - [x] **Phase 5a** Dismiss a pick with a reason, My list, app icon
 - [x] **Phase 5b** Descriptions, details sheet, Not my genre
-- [ ] **Phase 5c** Quick filters: Documentary, Music, Feel-good
+- [x] **Phase 5c** Quick filters: Documentary, Sports, Music, Feel-good
 - [ ] **Phase 6** Ask Next Up: type what you're in the mood for
 - [ ] **Later** Weekly hit rate, two-viewer mode
 

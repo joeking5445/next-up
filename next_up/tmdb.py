@@ -58,8 +58,16 @@ def parse_details(payload, kind):
         "imdb_id": imdb_id or None,
         "trailer_key": trailers[0]["key"] if trailers else None,
         "length": length_label(payload, kind),
+        # Shows list keywords under "results", movies under "keywords".
+        # An empty string means "looked up, none found".
+        "keywords": ", ".join(k["name"] for k in keyword_items(payload) if k.get("name")),
     })
     return title
+
+
+def keyword_items(payload):
+    found = payload.get("keywords") or {}
+    return found.get("results") or found.get("keywords") or []
 
 
 def length_label(payload, kind):
@@ -105,5 +113,5 @@ class TmdbClient:
 
     def details(self, kind, tmdb_id):
         """One title's full details: description, genres, trailer, IMDb id, length."""
-        payload = self._get(f"/{kind}/{tmdb_id}", append_to_response="videos,external_ids")
+        payload = self._get(f"/{kind}/{tmdb_id}", append_to_response="videos,external_ids,keywords")
         return parse_details(payload, kind)
