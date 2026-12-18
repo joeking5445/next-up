@@ -90,6 +90,9 @@ def main():
             print(f"A service returned an error ({error.code}) at {error.url.split('?')[0]}. "
                   "A 401 or 403 usually means a key or token is wrong.")
             return 1
+        except RuntimeError as error:
+            print(f"The cloud database refused a query: {error}")
+            return 1
     print(f"\nDone. Scores looked up: {result['scored']}. Watchmode requests: {result['watchmode_requests']}. "
           f"Cloudflare requests: {d1.requests_made}.")
     return 0

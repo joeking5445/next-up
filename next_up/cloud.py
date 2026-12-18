@@ -18,6 +18,7 @@ Three kinds of table:
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 
 from next_up import db
@@ -51,8 +52,18 @@ class D1Client:
             "Content-Type": "application/json",
         })
         self.requests_made += 1
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return parse_query_response(json.load(response))
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return parse_query_response(json.load(response))
+        except urllib.error.HTTPError as error:
+            # D1 answers a query it can't run with HTTP 400 and puts the reason
+            # in the body. Read it, so callers see "duplicate column name"
+            # rather than just "Bad Request".
+            try:
+                payload = json.load(error)
+            except ValueError:
+                raise error from None
+            return parse_query_response(payload)
 
 
 def parse_query_response(payload):
