@@ -6,7 +6,7 @@ Next Up recommends TV shows and movies that are streaming right now on my servic
 
 One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
 
-> Status: **Live, phase 5a.** Online behind a password and on my phone's home screen. Picks can be saved to My list or dismissed with a reason. See the [plan](docs/plan.md).
+> Status: **Live, phase 5b.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be saved to My list, or dismissed with a reason, including Not my genre. See the [plan](docs/plan.md).
 
 ---
 
@@ -124,7 +124,13 @@ Every pick has three buttons:
 - **Watched it.** One-tap rating, which feeds your taste profile.
 - **Not for me.** Asks why: **Not interested** (gone for good), **Not tonight** (hidden for a week), or **Already watched it** (rate it instead).
 
-Next: **Not my genre**, which teaches the ranking which genres to rank lower.
+## Descriptions, details and Not my genre (phase 5b)
+
+- **Each pick shows its genres and a short description**, with an inline **more** link. Tapping **more**, the poster or the name opens a details sheet: the full description, length, scores, a **Watch trailer** button and an **IMDb page** link.
+- **Not my genre** is the first choice under Not for me. Tap the genres that are wrong for you. Titles in those genres rank at **half their score** from the next morning. They're not banned, so a great one can still get through. Undo a genre in **Build my taste**.
+- Details come from TMDB. The nightly job looks each title up once and saves it.
+
+Next: quick filters (Documentary, Music, Feel-good), then **Ask Next Up**, where you type what you're in the mood for.
 
 ## Use it online (phase 4b)
 
@@ -156,7 +162,9 @@ A new rating hides that title right away; the order of picks is recalculated ove
 - [x] **Phase 4a** Tonight's picks, working in a Codespace
 - [x] **Phase 4b** Both screens online behind a password, with the sync running nightly
 - [x] **Phase 5a** Dismiss a pick with a reason, My list, app icon
-- [ ] **Phase 5b** Not my genre
+- [x] **Phase 5b** Descriptions, details sheet, Not my genre
+- [ ] **Phase 5c** Quick filters: Documentary, Music, Feel-good
+- [ ] **Phase 6** Ask Next Up: type what you're in the mood for
 - [ ] **Later** Weekly hit rate, two-viewer mode
 
 ## How this is built

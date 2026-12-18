@@ -18,7 +18,7 @@ from pathlib import Path
 
 from next_up import db
 from next_up.candidates import build_grid
-from next_up.picks import build_picks
+from next_up.picks import add_details, build_picks
 from next_up.tmdb import TmdbClient
 
 STATIC = Path(__file__).parent / "static"
@@ -59,11 +59,16 @@ def parse_title(item):
 
 
 def parse_dismissal(body):
-    """A title plus a reason: "not_interested" or "not_tonight"."""
+    """A title, a reason, and for "not_my_genre" the genres turned down."""
     data = json.loads(body or "{}")
     if data.get("reason") not in db.DISMISS_REASONS:
         raise ValueError(f"Unknown reason: {data.get('reason')}")
-    return parse_title(data), data["reason"]
+    genres = data.get("genres") or []
+    if not isinstance(genres, list) or not all(isinstance(g, str) and 0 < len(g) <= 40 for g in genres) or len(genres) > 10:
+        raise ValueError("Genres must be a short list of names")
+    if data["reason"] == "not_my_genre" and not genres:
+        raise ValueError("Pick at least one genre")
+    return parse_title(data), data["reason"], genres
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -96,7 +101,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in PUBLIC_FILES:
             return self.send(200, (STATIC / self.path.lstrip("/")).read_bytes(), PUBLIC_FILES[self.path])
         if self.path == "/api/watchlist":
-            return self.send(200, {"items": db.watchlist_items(self.conn, VIEWER)})
+            try:
+                items = add_details(self.conn, self.client, db.watchlist_items(self.conn, VIEWER))
+            except OSError:
+                items = db.watchlist_items(self.conn, VIEWER)
+            return self.send(200, {"items": items})
         if self.path == "/api/grid":
             try:
                 return self.send(200, {"titles": build_grid(self.conn, self.client, VIEWER)})
@@ -107,6 +116,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {
                 "counts": db.rating_counts(self.conn, VIEWER),
                 "taste": db.taste_titles(self.conn, VIEWER),
+                "disliked_genres": sorted(db.disliked_genres(self.conn, VIEWER)),
             })
         self.send(404, {"error": "Not found"})
 
@@ -119,9 +129,15 @@ class Handler(BaseHTTPRequestHandler):
                     db.save_rating(self.conn, title, rating, VIEWER)
                 return self.send(200, {"saved": len(items)})
             if self.path == "/api/dismiss":
-                title, reason = parse_dismissal(body)
-                db.dismiss(self.conn, title, reason, VIEWER)
+                title, reason, genres = parse_dismissal(body)
+                db.dismiss(self.conn, title, reason, VIEWER, genres)
                 return self.send(200, {"dismissed": True})
+            if self.path == "/api/genres/remove":
+                genre = json.loads(body or "{}").get("genre")
+                if not isinstance(genre, str) or not genre:
+                    raise ValueError("Which genre?")
+                db.undo_genre(self.conn, genre, VIEWER)
+                return self.send(200, {"removed": True})
             if self.path == "/api/watchlist":
                 db.add_to_watchlist(self.conn, parse_title(json.loads(body or "{}")), VIEWER)
                 return self.send(200, {"saved": True})

@@ -2,9 +2,10 @@
 
 
 class FakeTmdb:
-    def __init__(self, recommendations=None):
-        # recommendations: {title name: [title dicts]}
+    def __init__(self, recommendations=None, genres=None):
+        # recommendations: {title name: [title dicts]}; genres: {tmdb_id: "Drama, Crime"}
         self.recs = recommendations or {}
+        self.genres = genres or {}
         self.ids = {}
 
     def find(self, title, kind, year=None):
@@ -17,8 +18,11 @@ class FakeTmdb:
         return self.recs.get(title["title"], [])
 
     def details(self, kind, tmdb_id):
+        self.detail_calls = getattr(self, "detail_calls", 0) + 1
         return {"kind": kind, "tmdb_id": tmdb_id, "title": f"Title {tmdb_id}", "year": None,
-                "poster_url": f"https://image.example/{tmdb_id}.jpg"}
+                "poster_url": f"https://image.example/{tmdb_id}.jpg",
+                "overview": f"About title {tmdb_id}.", "genres": self.genres.get(tmdb_id, "Drama"),
+                "imdb_id": f"tt{tmdb_id:07d}", "trailer_key": f"key{tmdb_id}", "length": "1 season"}
 
 
 def show(tmdb_id, name=None, kind="tv"):

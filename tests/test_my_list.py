@@ -36,7 +36,7 @@ class DismissTest(unittest.TestCase):
             db.dismiss(self.conn, show(1), "too_old")
 
     def test_page_request_is_checked(self):
-        title, reason = parse_dismissal(json.dumps({**show(1), "reason": "not_tonight", "extra": 1}).encode())
+        title, reason, _ = parse_dismissal(json.dumps({**show(1), "reason": "not_tonight", "extra": 1}).encode())
         self.assertEqual((title["tmdb_id"], reason), (1, "not_tonight"))
         self.assertNotIn("extra", title)
         with self.assertRaises(ValueError):

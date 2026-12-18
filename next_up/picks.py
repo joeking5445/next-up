@@ -14,6 +14,9 @@ Each title on your services gets two numbers:
 Final score = quality x (1 + taste match). A perfect taste match doubles a
 title's score. No match leaves it at its quality, so a great title you have
 no history with can still make the list.
+
+A title in a genre you turned down ("Not my genre") counts half. It isn't
+banned, so a great one can still get through.
 """
 
 import os
@@ -29,6 +32,13 @@ LOVED_POINTS = 2
 LIKED_POINTS = 1
 # Points needed for a 100% match: two loved titles, or one loved and two liked.
 FULL_MATCH_POINTS = 4
+
+# How much a title in a turned-down genre still counts.
+DISLIKED_GENRE_FACTOR = 0.5
+
+# How many extra candidates to look at before applying genre penalties, so
+# pushing some titles down never leaves the list short.
+POOL_FACTOR = 3
 
 # How often to re-ask TMDB for a loved title's recommendations.
 LINKS_MAX_AGE_DAYS = 7
@@ -86,7 +96,11 @@ def score_label(title):
     return ", ".join(parts)
 
 
-def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS_COUNT):
+def genre_list(title):
+    return [g.strip() for g in (title.get("genres") or "").split(",") if g.strip()]
+
+
+def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS_COUNT, disliked=frozenset()):
     """Score every title and return the best ones. No internet needed."""
     picks = []
     for title in catalog:
@@ -98,11 +112,14 @@ def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS
             continue
         because = sorted(links.get(key, []), key=lambda b: b["rating"] != "loved")
         match = taste_match(b["rating"] for b in because)
+        score = final_score(quality_score, match)
+        if disliked and set(genre_list(title)) & disliked:
+            score = round(score * DISLIKED_GENRE_FACTOR)
         picks.append({
             **title,
             "quality": quality_score,
             "match": match,
-            "score": final_score(quality_score, match),
+            "score": score,
             "reason": reason(because),
             "scores": score_label(title),
         })
@@ -126,26 +143,37 @@ def refresh_links(conn, client, viewer="me"):
     return fetched
 
 
-def add_posters(conn, client, picks):
-    for pick in picks:
-        if not pick.get("poster_url"):
-            found = client.details(pick["kind"], pick["tmdb_id"])
+def add_details(conn, client, titles):
+    """Add description, genres, trailer and the rest to each title.
+
+    Each title is looked up on TMDB once and saved, so later calls are free.
+    """
+    keys = [(t["kind"], t["tmdb_id"]) for t in titles]
+    saved = db.details_for(conn, keys)
+    for title in titles:
+        key = (title["kind"], title["tmdb_id"])
+        if key not in saved:
+            found = client.details(*key)
             if found:
-                db.save_title(conn, found)
-                pick["poster_url"] = found.get("poster_url")
-    conn.commit()
+                db.save_details(conn, found)
+                saved[key] = {field: found.get(field) for field in db.DETAIL_FIELDS}
+                if not title.get("poster_url"):
+                    title["poster_url"] = found.get("poster_url")
+        title.update(saved.get(key, {}))
+        title["trailer_url"] = f"https://www.youtube.com/watch?v={title['trailer_key']}" if title.get("trailer_key") else None
+        title["imdb_url"] = f"https://www.imdb.com/title/{title['imdb_id']}/" if title.get("imdb_id") else None
+    return titles
 
 
 def build_picks(conn, client, viewer="me", kind=None, weights=SCORE_WEIGHTS, count=PICKS_COUNT):
     refresh_links(conn, client, viewer)
-    picks = rank(
-        db.catalog_with_services(conn),
-        db.links_for(conn, viewer),
-        db.rated_keys(conn, viewer, include_not_seen=False) | db.hidden_keys(conn, viewer),
-        weights, kind, count,
-    )
-    add_posters(conn, client, picks)
-    return picks
+    links = db.links_for(conn, viewer)
+    excluded = db.rated_keys(conn, viewer, include_not_seen=False) | db.hidden_keys(conn, viewer)
+    # Rank once, look up genres for the best candidates, then rank those
+    # again with your turned-down genres counting half.
+    pool = rank(db.catalog_with_services(conn), links, excluded, weights, kind, count * POOL_FACTOR)
+    add_details(conn, client, pool)
+    return rank(pool, links, excluded, weights, kind, count, db.disliked_genres(conn, viewer))
 
 
 def main():

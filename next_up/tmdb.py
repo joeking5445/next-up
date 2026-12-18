@@ -41,6 +41,40 @@ def parse_results(payload, kind):
     return titles
 
 
+def parse_details(payload, kind):
+    """The parts of a TMDB details answer the app shows, or None if it's empty."""
+    found = parse_results({"results": [payload]}, kind)
+    if not found:
+        return None
+    title = found[0]
+    videos = (payload.get("videos") or {}).get("results", [])
+    trailers = [v for v in videos if v.get("site") == "YouTube" and v.get("type") == "Trailer" and v.get("key")]
+    # Prefer the studio's official trailer when there is one.
+    trailers.sort(key=lambda v: not v.get("official"))
+    imdb_id = payload.get("imdb_id") or (payload.get("external_ids") or {}).get("imdb_id")
+    title.update({
+        "overview": (payload.get("overview") or "").strip() or None,
+        "genres": ", ".join(g["name"] for g in payload.get("genres", []) if g.get("name")) or None,
+        "imdb_id": imdb_id or None,
+        "trailer_key": trailers[0]["key"] if trailers else None,
+        "length": length_label(payload, kind),
+    })
+    return title
+
+
+def length_label(payload, kind):
+    """ "2h 7m" for a movie, "4 seasons" for a show."""
+    if kind == "movie":
+        minutes = payload.get("runtime") or 0
+        if not minutes:
+            return None
+        return f"{minutes // 60}h {minutes % 60}m" if minutes >= 60 else f"{minutes}m"
+    seasons = payload.get("number_of_seasons") or 0
+    if not seasons:
+        return None
+    return f"{seasons} season" + ("s" if seasons > 1 else "")
+
+
 class TmdbClient:
     """Makes the actual calls to TMDB. Tests swap in a fake one."""
 
@@ -70,6 +104,6 @@ class TmdbClient:
         return parse_results(payload, title["kind"])
 
     def details(self, kind, tmdb_id):
-        """One title's basic details, used to fill in a missing poster."""
-        found = parse_results({"results": [self._get(f"/{kind}/{tmdb_id}")]}, kind)
-        return found[0] if found else None
+        """One title's full details: description, genres, trailer, IMDb id, length."""
+        payload = self._get(f"/{kind}/{tmdb_id}", append_to_response="videos,external_ids")
+        return parse_details(payload, kind)
