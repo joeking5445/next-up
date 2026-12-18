@@ -1,6 +1,7 @@
 """Tests for copying between D1 and a local file, and for the nightly job.
 D1 is faked with an in-memory SQLite database. No internet."""
 
+import json
 import unittest
 
 from next_up import cloud, db
@@ -83,3 +84,36 @@ class NightlyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RealD1ErrorTest(unittest.TestCase):
+    """Cloudflare answers a refused query with HTTP 400 and the reason in the body."""
+
+    def refused(self, message):
+        import io
+        import json as json_module
+        import urllib.error
+        body = json_module.dumps({"success": False, "errors": [{"code": 7500, "message": message}]}).encode()
+        return urllib.error.HTTPError("https://api.cloudflare.com/x", 400, "Bad Request", {}, io.BytesIO(body))
+
+    def test_reason_is_read_from_the_body(self):
+        from unittest import mock
+        client = cloud.D1Client("account", "database", "token")
+        error = self.refused("duplicate column name: keywords: SQLITE_ERROR")
+        with mock.patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(RuntimeError, "duplicate column name"):
+                client.query("ALTER TABLE title_details ADD COLUMN keywords TEXT")
+
+    def test_migration_already_applied_on_real_d1_is_fine(self):
+        from unittest import mock
+        client = cloud.D1Client("account", "database", "token")
+
+        def answer(request, timeout):
+            sql = json.loads(request.data)["sql"]
+            if sql.startswith("ALTER TABLE"):
+                raise self.refused("duplicate column name: keywords: SQLITE_ERROR")
+            import io
+            return io.BytesIO(json.dumps({"success": True, "result": [{"results": []}]}).encode())
+
+        with mock.patch("urllib.request.urlopen", side_effect=answer):
+            cloud.ensure_schema(client)  # must not raise
