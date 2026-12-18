@@ -13,7 +13,7 @@ Five phases. Each one ships as its own pull request and includes one small chang
 | 4b. Go live | Both screens online behind a password, sync running nightly | Set the password and check it on his phone | Where each part runs, and why |
 | 5a. Dismiss and My list | Not interested, Not tonight, Already watched, a My list tab, app icon | Use it for a week and say what's missing | Why website choices are copied down but never up |
 | 5b. Details and Not my genre | Genres and descriptions on each pick, a details sheet with trailer and IMDb links, a turned-down genre counts half | Pick the genres that are wrong for him | How a penalty changes the ranking |
-| 5c. Quick filters | Chips like Documentary, Music and Feel-good on Tonight's picks | Choose which chips matter | How genres and keywords become filters |
+| 5c. Quick filters | Documentary, Sports, Music and Feel-good chips on Tonight's picks | Add or change a chip in `QUICK_FILTERS` | How genres and keywords become filters |
 | 6. Ask Next Up | Type or say what you're in the mood for; Claude picks from what's on your services and says why | Write the first eval: did it understand the ask? | How an AI feature is judged |
 | Later | Weekly hit rate (a small eval), two-viewer mode | Read the hit rate and decide one change | How he knows the picks are good |
 

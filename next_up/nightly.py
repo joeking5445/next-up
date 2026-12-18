@@ -19,7 +19,8 @@ import urllib.error
 
 from next_up import cloud, db
 from next_up.candidates import build_grid
-from next_up.config import GRID_QUEUE_SIZE, PICKS_STORED
+from next_up.config import GRID_QUEUE_SIZE, PICKS_STORED, QUICK_FILTERS
+from next_up.filters import chips, filter_list
 from next_up.picks import add_details, build_picks
 from next_up.sync import omdb_scores, run_sync
 from next_up.tmdb import TmdbClient
@@ -32,11 +33,19 @@ NEEDED = ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "D1_DATABASE_ID",
 
 
 def prepare(conn, tmdb, log=print):
-    """Step 3: tonight's picks and the next tap-grid titles."""
+    """Step 3: tonight's picks, the quick filters, and the next tap-grid titles."""
+    catalog = db.catalog_with_services(conn)
+    add_details(conn, tmdb, catalog)
+    log(f"  details: {len(catalog)} titles checked")
     for list_name, kind in PICK_LISTS.items():
         picks = build_picks(conn, tmdb, kind=kind, count=PICKS_STORED)
         db.save_pick_list(conn, list_name, picks)
         log(f"  {list_name}: {len(picks)} picks")
+    for key in QUICK_FILTERS:
+        picks = build_picks(conn, tmdb, count=PICKS_STORED, filter_key=key)
+        db.save_pick_list(conn, filter_list(key), picks)
+        log(f"  {QUICK_FILTERS[key]['label']}: {len(picks)} picks")
+    db.save_filters(conn, chips())
     grid = build_grid(conn, tmdb, size=GRID_QUEUE_SIZE)
     db.save_grid_queue(conn, grid)
     log(f"  tap grid: {len(grid)} titles ready")

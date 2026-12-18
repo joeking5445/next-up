@@ -49,3 +49,32 @@ PICKS_COUNT = 10
 # leaves the screens empty before the next night's run.
 PICKS_STORED = 50
 GRID_QUEUE_SIZE = 96
+
+# YOUR CHANGE (phase 5c): the quick filter chips on Tonight's picks.
+# Each chip matches a title if it has one of the genres, or a TMDB keyword
+# containing one of the words. "exclude" genres knock a title out, which is
+# how "Feel-good" skips crime and horror. To add a chip, copy one, give it a
+# new key and label, and change the words. It shows up after the next
+# nightly run.
+QUICK_FILTERS = {
+    "documentary": {
+        "label": "Documentary",
+        "genres": ["Documentary"],
+    },
+    "sports": {
+        "label": "Sports",
+        "keywords": ["sports", "sport", "football", "american football", "basketball", "soccer", "baseball",
+                     "boxing", "nfl", "nba", "athlete", "olympics", "golf", "racing", "formula 1", "hockey"],
+    },
+    "music": {
+        "label": "Music",
+        "genres": ["Music"],
+        "keywords": ["music", "musician", "concert", "band", "singer", "rock", "hip hop", "rapper", "jazz"],
+    },
+    "feel_good": {
+        "label": "Feel-good",
+        "genres": ["Comedy", "Family"],
+        "keywords": ["feel-good", "feel good", "heartwarming", "uplifting", "wholesome"],
+        "exclude": ["Crime", "Horror", "Thriller", "War"],
+    },
+}

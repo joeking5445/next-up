@@ -4,6 +4,7 @@
 // and answers the same four questions, reading from the D1 database that
 // the nightly job fills:
 //   GET  /api/picks    tonight's picks, minus anything you've rated since
+//   GET  /api/filters  the quick filter chips
 //   GET  /api/grid     the next tap-grid titles, minus anything answered
 //   GET  /api/profile  your rating counts and the titles steering picks
 //   POST /api/ratings  save ratings right away
@@ -17,7 +18,7 @@ import ICON_192 from "../../next_up/static/icon-192.png";
 import ICON_512 from "../../next_up/static/icon-512.png";
 import MANIFEST from "../../next_up/static/manifest.webmanifest";
 import {
-  isAuthorized, pickList, safeEqual, sessionToken, validateDismissal, validateRatings, validateTitle, withLinks,
+  isAuthorized, pickQuery, safeEqual, sessionToken, validateDismissal, validateRatings, validateTitle, withLinks,
 } from "./logic.js";
 
 // The detail columns the page shows, from the nightly job's TMDB lookups.
@@ -59,7 +60,10 @@ export default {
 
     try {
       if (url.pathname === "/" && request.method === "GET") return html(PAGE);
-      if (url.pathname === "/api/picks") return json(await picks(env.DB, url.searchParams.get("kind")));
+      if (url.pathname === "/api/picks") {
+        return json(await picks(env.DB, url.searchParams.get("kind"), url.searchParams.get("filter")));
+      }
+      if (url.pathname === "/api/filters") return json(await filters(env.DB));
       if (url.pathname === "/api/grid") return json(await grid(env.DB));
       if (url.pathname === "/api/profile") return json(await profile(env.DB));
       if (url.pathname === "/api/ratings" && request.method === "POST") return saveRatings(request, env.DB);
@@ -75,19 +79,25 @@ export default {
   },
 };
 
-async function picks(db, kind) {
+async function filters(db) {
+  const { results } = await db.prepare("SELECT key, label FROM quick_filters ORDER BY position").all();
+  return { filters: results };
+}
+
+async function picks(db, kind, filter) {
+  const query = pickQuery(kind, filter);
   const { results } = await db.prepare(
     `SELECT p.kind, p.tmdb_id, p.title, p.year, p.poster_url, p.services, p.reason, p.scores, ${DETAILS}
      FROM picks p
      LEFT JOIN title_details td ON td.kind = p.kind AND td.tmdb_id = p.tmdb_id
-     WHERE p.list = ?4
+     WHERE p.list = ?4 AND (?5 IS NULL OR p.kind = ?5)
        AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.viewer = ?1 AND r.kind = p.kind
                        AND r.tmdb_id = p.tmdb_id AND r.rating != 'not_seen')
        AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.viewer = ?1 AND d.kind = p.kind
                        AND d.tmdb_id = p.tmdb_id AND (d.hidden_until IS NULL OR d.hidden_until > ?2))
        AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.viewer = ?1 AND w.kind = p.kind AND w.tmdb_id = p.tmdb_id)
      ORDER BY p.position LIMIT ?3`,
-  ).bind(VIEWER, new Date().toISOString(), PICKS_SHOWN, pickList(kind)).all();
+  ).bind(VIEWER, new Date().toISOString(), PICKS_SHOWN, query.list, query.kind).all();
   if (!results.length) {
     const any = await db.prepare("SELECT COUNT(*) AS n FROM picks").first();
     if (!any.n) {

@@ -30,8 +30,9 @@ Your choices on picks (phase 5a), written by the website:
 - genre_dislikes: genres you turned down with "Not my genre"
 
 Details (phase 5b), filled by the nightly job:
-- title_details: description, genres, trailer, IMDb id and length, looked
-  up once per title on TMDB
+- title_details: description, genres, trailer, IMDb id, length and
+  keywords, looked up once per title on TMDB
+- quick_filters: the filter chips, copied from config.py each night
 
 Every table uses the same (kind, tmdb_id) pair to name a title, which is
 what lets phase 4 match your ratings to what's streaming.
@@ -162,6 +163,7 @@ CREATE TABLE IF NOT EXISTS title_details (
     imdb_id TEXT,
     trailer_key TEXT,
     length TEXT,
+    keywords TEXT,
     fetched_at TEXT NOT NULL,
     PRIMARY KEY (kind, tmdb_id)
 );
@@ -170,6 +172,11 @@ CREATE TABLE IF NOT EXISTS genre_dislikes (
     genre TEXT NOT NULL,
     created_at TEXT NOT NULL,
     PRIMARY KEY (viewer, genre)
+);
+CREATE TABLE IF NOT EXISTS quick_filters (
+    key TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    position INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS sync_runs (
     finished_at TEXT NOT NULL,
@@ -180,12 +187,29 @@ CREATE TABLE IF NOT EXISTS sync_runs (
 
 TITLE_FIELDS = ("kind", "tmdb_id", "title", "year", "poster_url")
 
+# Changes to tables that already exist. CREATE TABLE IF NOT EXISTS can't add
+# a column to an existing table, so each change runs once here; running it
+# again is harmless.
+MIGRATIONS = [
+    "ALTER TABLE title_details ADD COLUMN keywords TEXT",
+]
+
+
+def already_applied(error):
+    return "duplicate column" in str(error).lower()
+
 
 def connect(path=DEFAULT_PATH):
     """Open the database file, creating the tables the first time."""
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    for change in MIGRATIONS:
+        try:
+            conn.execute(change)
+        except sqlite3.OperationalError as error:
+            if not already_applied(error):
+                raise
     return conn
 
 
@@ -505,7 +529,7 @@ def watchlist_items(conn, viewer="me"):
 
 # Details and genres (phase 5b) ----------------------------------------------
 
-DETAIL_FIELDS = ("overview", "genres", "imdb_id", "trailer_key", "length")
+DETAIL_FIELDS = ("overview", "genres", "imdb_id", "trailer_key", "length", "keywords")
 
 
 def details_for(conn, keys):
@@ -536,4 +560,11 @@ def disliked_genres(conn, viewer="me"):
 
 def undo_genre(conn, genre, viewer="me"):
     conn.execute("DELETE FROM genre_dislikes WHERE viewer = ? AND genre = ?", (viewer, genre))
+    conn.commit()
+
+
+def save_filters(conn, chips):
+    conn.execute("DELETE FROM quick_filters")
+    conn.executemany("INSERT INTO quick_filters (key, label, position) VALUES (?, ?, ?)",
+                     [(chip["key"], chip["label"], n) for n, chip in enumerate(chips)])
     conn.commit()

@@ -103,3 +103,11 @@ export async function isAuthorized(request, password) {
 export function pickList(kind) {
   return kind === "tv" || kind === "movie" ? kind : "all";
 }
+
+// Which saved list to read, and which kind to keep. A quick filter has one
+// list for both kinds, so Shows or Movies narrows it down.
+export function pickQuery(kind, filter) {
+  const cleanKind = kind === "tv" || kind === "movie" ? kind : null;
+  if (filter && /^[a-z0-9_]{1,30}$/.test(filter)) return { list: `filter:${filter}`, kind: cleanKind };
+  return { list: pickList(kind), kind: null };
+}

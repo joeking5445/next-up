@@ -30,7 +30,7 @@ MAX_PARAMS = 100
 MERGED_TABLES = {"ratings": "INSERT OR IGNORE", "titles": "INSERT OR REPLACE"}
 REPLACED_TABLES = [
     "catalog", "availability", "arrivals", "departures", "recommendation_links",
-    "link_fetches", "sync_runs", "picks", "grid_queue", "title_details",
+    "link_fetches", "sync_runs", "picks", "grid_queue", "title_details", "quick_filters",
 ]
 WEBSITE_ONLY_TABLES = ["dismissals", "watchlist", "genre_dislikes"]
 ALL_TABLES = list(MERGED_TABLES) + WEBSITE_ONLY_TABLES + REPLACED_TABLES
@@ -73,6 +73,12 @@ def ensure_schema(d1):
     """Create any missing tables in D1, using the same schema as the local file."""
     for statement in statements(db.SCHEMA):
         d1.query(statement)
+    for change in db.MIGRATIONS:
+        try:
+            d1.query(change)
+        except Exception as error:  # D1 and SQLite word the error differently
+            if not db.already_applied(error):
+                raise
 
 
 def columns(conn, table):

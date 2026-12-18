@@ -91,3 +91,11 @@ test("trailer and IMDb links", async () => {
   assert.equal(row.imdb_url, "https://www.imdb.com/title/tt0903747/");
   assert.equal(withLinks({}).trailer_url, null);
 });
+
+test("quick filters read their own list and can narrow by kind", async () => {
+  const { pickQuery } = await import("../src/logic.js");
+  assert.deepEqual(pickQuery(null, "music"), { list: "filter:music", kind: null });
+  assert.deepEqual(pickQuery("tv", "feel_good"), { list: "filter:feel_good", kind: "tv" });
+  assert.deepEqual(pickQuery("movie", null), { list: "movie", kind: null });
+  assert.deepEqual(pickQuery(null, "drop table;"), { list: "all", kind: null });
+});
