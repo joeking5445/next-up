@@ -18,6 +18,11 @@ no history with can still make the list.
 
 A title in a genre you turned down ("Not my genre") counts half. It isn't
 banned, so a great one can still get through.
+
+Phase 7a adds a taste profile (taste.py): which genres and keywords show up
+in what you loved and what you bailed on. The taste boost is the stronger of
+the TMDB links and the profile, and a title the profile thinks you'd dislike
+can drop to half its score.
 """
 
 import os
@@ -27,6 +32,7 @@ from datetime import datetime, timedelta, timezone
 from next_up import db
 from next_up.config import PICKS_COUNT, QUICK_FILTERS, SCORE_WEIGHTS
 from next_up.filters import matches
+from next_up.taste import Profile, label
 from next_up.tmdb import TmdbClient
 
 # Points toward a taste match from each title that points to a pick.
@@ -38,9 +44,8 @@ FULL_MATCH_POINTS = 4
 # How much a title in a turned-down genre still counts.
 DISLIKED_GENRE_FACTOR = 0.5
 
-# How many extra candidates to look at before applying genre penalties, so
-# pushing some titles down never leaves the list short.
-POOL_FACTOR = 3
+# How far a title the profile thinks you'd dislike can drop: half, at worst.
+PROFILE_PENALTY = 0.5
 
 # How often to re-ask TMDB for a loved title's recommendations.
 LINKS_MAX_AGE_DAYS = 7
@@ -65,11 +70,16 @@ def taste_match(ratings):
     return min(points, FULL_MATCH_POINTS) * 100 // FULL_MATCH_POINTS
 
 
-def final_score(quality_score, match):
-    return round(quality_score * (1 + match / 100))
+def final_score(quality_score, match, dislike=0.0):
+    """match: 0 to 100. dislike: 0 to 1, from the taste profile."""
+    return round(quality_score * (1 + match / 100) * (1 - PROFILE_PENALTY * dislike))
 
 
-def reason(because):
+# A profile score above this counts as a real reason to mention.
+PROFILE_REASON_THRESHOLD = 0.15
+
+
+def reason(because, profile_score=0.0, top_features=()):
     """A short, human reason for the pick."""
     loved = [b["title"] for b in because if b["rating"] == "loved"]
     liked = [b["title"] for b in because if b["rating"] != "loved"]
@@ -77,6 +87,8 @@ def reason(because):
         return "Because you loved " + join_names(loved)
     if liked:
         return "Because you liked " + join_names(liked)
+    if profile_score >= PROFILE_REASON_THRESHOLD and top_features:
+        return "Fits your taste for " + " and ".join(label(f) for f in top_features)
     return "Highly rated on your services"
 
 
@@ -102,7 +114,16 @@ def genre_list(title):
     return [g.strip() for g in (title.get("genres") or "").split(",") if g.strip()]
 
 
-def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS_COUNT, disliked=frozenset()):
+def taste(because, profile, title):
+    """(match 0 to 100, dislike 0 to 1, profile score, top features)."""
+    link_match = taste_match(b["rating"] for b in because)
+    profile_score, top = profile.score(title) if profile else (0.0, [])
+    match = max(link_match, round(max(profile_score, 0) * 100))
+    return match, max(-profile_score, 0), profile_score, top
+
+
+def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS_COUNT, disliked=frozenset(),
+         profile=None):
     """Score every title and return the best ones. No internet needed."""
     picks = []
     for title in catalog:
@@ -113,8 +134,8 @@ def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS
         if quality_score is None:
             continue
         because = sorted(links.get(key, []), key=lambda b: b["rating"] != "loved")
-        match = taste_match(b["rating"] for b in because)
-        score = final_score(quality_score, match)
+        match, dislike, profile_score, top = taste(because, profile, title)
+        score = final_score(quality_score, match, dislike)
         if disliked and set(genre_list(title)) & disliked:
             score = round(score * DISLIKED_GENRE_FACTOR)
         picks.append({
@@ -122,7 +143,7 @@ def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS
             "quality": quality_score,
             "match": match,
             "score": score,
-            "reason": reason(because),
+            "reason": reason(because, profile_score, top),
             "scores": score_label(title),
         })
     picks.sort(key=lambda p: (-p["score"], -p["quality"], p["title"]))
@@ -172,16 +193,14 @@ def build_picks(conn, client, viewer="me", kind=None, weights=SCORE_WEIGHTS, cou
     refresh_links(conn, client, viewer)
     links = db.links_for(conn, viewer)
     excluded = db.rated_keys(conn, viewer, include_not_seen=False) | db.hidden_keys(conn, viewer)
-    catalog = db.catalog_with_services(conn)
+    # The taste profile needs genres and keywords for every title on your
+    # services and everything you've rated. Each is looked up once, then saved.
+    catalog = add_details(conn, client, db.catalog_with_services(conn))
+    rated = add_details(conn, client, db.rated_titles(conn, viewer))
+    profile = Profile.build(rated, catalog + rated)
     if filter_key:
-        # A chip needs genres and keywords for every title, not just the top ones.
-        add_details(conn, client, catalog)
         catalog = [title for title in catalog if matches(title, QUICK_FILTERS[filter_key])]
-    # Rank once, look up genres for the best candidates, then rank those
-    # again with your turned-down genres counting half.
-    pool = rank(catalog, links, excluded, weights, kind, count * POOL_FACTOR)
-    add_details(conn, client, pool)
-    return rank(pool, links, excluded, weights, kind, count, db.disliked_genres(conn, viewer))
+    return rank(catalog, links, excluded, weights, kind, count, db.disliked_genres(conn, viewer), profile)
 
 
 def main():

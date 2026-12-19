@@ -17,7 +17,7 @@ import sys
 import tempfile
 import urllib.error
 
-from next_up import cloud, db
+from next_up import cloud, db, evaluate
 from next_up.candidates import build_grid
 from next_up.config import GRID_QUEUE_SIZE, PICKS_STORED, QUICK_FILTERS
 from next_up.filters import chips, filter_list
@@ -52,6 +52,7 @@ def prepare(conn, tmdb, log=print):
     saved = db.watchlist_items(conn)
     add_details(conn, tmdb, saved)
     log(f"  My list: details for {len(saved)} titles")
+    log(evaluate.report(evaluate.run(add_details(conn, tmdb, db.rated_titles(conn)), catalog, db.links_for(conn))))
 
 
 def run_nightly(d1, conn, watchmode, score_lookup, tmdb, log=print):

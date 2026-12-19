@@ -79,3 +79,8 @@ QUICK_FILTERS = {
         "exclude": ["Crime", "Horror", "Thriller", "War"],
     },
 }
+
+# How quickly the taste profile's boost and penalty reach their limits
+# (double the score at best, half at worst). Lower means stronger. Run
+# python -m next_up.evaluate to see which value finds your favorites best.
+TASTE_STRENGTH = 3

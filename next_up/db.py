@@ -411,7 +411,7 @@ def links_for(conn, viewer="me"):
     Returns {(kind, tmdb_id): [{"title": ..., "rating": ...}, ...]}.
     """
     rows = conn.execute(
-        """SELECT l.to_kind, l.to_tmdb_id, t.title, r.rating
+        """SELECT l.to_kind, l.to_tmdb_id, l.from_kind, l.from_tmdb_id, t.title, r.rating
            FROM recommendation_links l
            JOIN ratings r ON r.kind = l.from_kind AND r.tmdb_id = l.from_tmdb_id
            JOIN titles t ON t.kind = l.from_kind AND t.tmdb_id = l.from_tmdb_id
@@ -421,7 +421,7 @@ def links_for(conn, viewer="me"):
     links = {}
     for row in rows:
         links.setdefault((row["to_kind"], row["to_tmdb_id"]), []).append(
-            {"title": row["title"], "rating": row["rating"]}
+            {"title": row["title"], "rating": row["rating"], "from": (row["from_kind"], row["from_tmdb_id"])}
         )
     return links
 
@@ -568,3 +568,17 @@ def save_filters(conn, chips):
     conn.executemany("INSERT INTO quick_filters (key, label, position) VALUES (?, ?, ?)",
                      [(chip["key"], chip["label"], n) for n, chip in enumerate(chips)])
     conn.commit()
+
+
+# Taste profile (phase 7a) ---------------------------------------------------
+
+
+def rated_titles(conn, viewer="me"):
+    """Every title you've rated (not "not seen"), with its rating."""
+    rows = conn.execute(
+        """SELECT t.kind, t.tmdb_id, t.title, t.year, t.poster_url, r.rating
+           FROM ratings r JOIN titles t ON t.kind = r.kind AND t.tmdb_id = r.tmdb_id
+           WHERE r.viewer = ? AND r.rating IN ('loved', 'liked', 'meh', 'bailed')""",
+        (viewer,),
+    )
+    return [dict(row) for row in rows]
