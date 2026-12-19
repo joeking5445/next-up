@@ -5,6 +5,11 @@
 GitHub Actions runs this every night (see .github/workflows/nightly.yml).
 It can also be started by hand from GitHub's Actions tab.
 
+    python -m next_up.nightly --eval-only
+
+copies the database down and runs only the taste test. It never syncs and
+never copies anything back up, so it's safe to run on unmerged code.
+
 1. Copy the database down from Cloudflare D1 into a temporary file.
 2. Sync your services and look up scores (same as python -m next_up.sync).
 3. Rank picks three ways (all, shows, movies), look up descriptions and
@@ -67,7 +72,20 @@ def run_nightly(d1, conn, watchmode, score_lookup, tmdb, log=print):
     return result
 
 
+def eval_only():
+    env = os.environ
+    d1 = cloud.D1Client(env["CLOUDFLARE_ACCOUNT_ID"], env["D1_DATABASE_ID"], env["CLOUDFLARE_API_TOKEN"])
+    with tempfile.TemporaryDirectory() as folder:
+        conn = db.connect(os.path.join(folder, "next_up.db"))
+        print("Copying the database down from Cloudflare (read only)...")
+        cloud.copy_down(d1, conn)
+        print(evaluate.evaluate_database(conn))
+    return 0
+
+
 def main():
+    if "--eval-only" in sys.argv[1:]:
+        return eval_only()
     missing = [name for name in NEEDED if not os.environ.get(name)]
     if not os.environ.get("CLOUDFLARE_API_TOKEN"):
         # Not set up yet: finish quietly so the nightly run doesn't show as failed.

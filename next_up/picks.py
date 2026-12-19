@@ -20,9 +20,11 @@ A title in a genre you turned down ("Not my genre") counts half. It isn't
 banned, so a great one can still get through.
 
 Phase 7a adds a taste profile (taste.py): which genres and keywords show up
-in what you loved and what you bailed on. The taste boost is the stronger of
-the TMDB links and the profile, and a title the profile thinks you'd dislike
-can drop to half its score.
+in what you loved and what you bailed on. The TMDB links lead, and the
+profile adds a smaller amount on top (PROFILE_WEIGHT in config.py). The taste
+test showed that letting the profile compete with the links on equal terms
+made the ranking worse: it boosted too many titles that share common
+keywords and crowded out the strong links.
 """
 
 import os
@@ -30,7 +32,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 from next_up import db
-from next_up.config import PICKS_COUNT, QUICK_FILTERS, SCORE_WEIGHTS
+from next_up.config import PICKS_COUNT, PROFILE_WEIGHT, QUICK_FILTERS, SCORE_WEIGHTS
 from next_up.filters import matches
 from next_up.taste import Profile, label
 from next_up.tmdb import TmdbClient
@@ -114,16 +116,20 @@ def genre_list(title):
     return [g.strip() for g in (title.get("genres") or "").split(",") if g.strip()]
 
 
-def taste(because, profile, title):
-    """(match 0 to 100, dislike 0 to 1, profile score, top features)."""
+def taste(because, profile, title, weight=PROFILE_WEIGHT):
+    """(match 0 to 100, dislike 0 to 1, profile score, top features).
+
+    The links lead; the profile adds up to weight x 100 on top, and can pull
+    a title down by up to weight x PROFILE_PENALTY.
+    """
     link_match = taste_match(b["rating"] for b in because)
     profile_score, top = profile.score(title) if profile else (0.0, [])
-    match = max(link_match, round(max(profile_score, 0) * 100))
-    return match, max(-profile_score, 0), profile_score, top
+    match = min(100, link_match + round(weight * max(profile_score, 0) * 100))
+    return match, weight * max(-profile_score, 0), profile_score, top
 
 
 def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS_COUNT, disliked=frozenset(),
-         profile=None):
+         profile=None, profile_weight=PROFILE_WEIGHT):
     """Score every title and return the best ones. No internet needed."""
     picks = []
     for title in catalog:
@@ -134,7 +140,7 @@ def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS
         if quality_score is None:
             continue
         because = sorted(links.get(key, []), key=lambda b: b["rating"] != "loved")
-        match, dislike, profile_score, top = taste(because, profile, title)
+        match, dislike, profile_score, top = taste(because, profile, title, profile_weight)
         score = final_score(quality_score, match, dislike)
         if disliked and set(genre_list(title)) & disliked:
             score = round(score * DISLIKED_GENRE_FACTOR)

@@ -80,7 +80,11 @@ QUICK_FILTERS = {
     },
 }
 
-# How quickly the taste profile's boost and penalty reach their limits
-# (double the score at best, half at worst). Lower means stronger. Run
-# python -m next_up.evaluate to see which value finds your favorites best.
-TASTE_STRENGTH = 3
+# The taste profile: two dials, both set from the taste test
+# (python -m next_up.evaluate, also printed by every nightly run).
+# TASTE_STRENGTH: how quickly a title's profile score reaches its limit.
+#   Lower means more titles get close to full marks.
+# PROFILE_WEIGHT: how much the profile adds on top of the TMDB links,
+#   from 0 (links only) to 1 (the profile can add as much as a loved link).
+TASTE_STRENGTH = 5
+PROFILE_WEIGHT = 0.25
