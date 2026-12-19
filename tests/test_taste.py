@@ -3,7 +3,7 @@
 import unittest
 
 from next_up import db
-from next_up.evaluate import report, run
+from next_up.evaluate import best, report, run
 from next_up.picks import build_picks, rank, reason
 from next_up.taste import Profile, features, label
 from tests.fakes import FakeTmdb, show
@@ -65,10 +65,17 @@ class RankWithProfileTest(unittest.TestCase):
         self.profile = Profile.build(rated, rated + self.catalog)
 
     def test_profile_reorders_and_explains(self):
-        picks = rank(self.catalog, {}, set(), WEIGHTS, profile=self.profile)
+        picks = rank(self.catalog, {}, set(), WEIGHTS, profile=self.profile, profile_weight=1.0)
         self.assertEqual([p["tmdb_id"] for p in picks], [10, 11, 12])
         self.assertEqual(picks[0]["reason"], "Fits your taste for nfl and documentary")
         self.assertLess(picks[2]["score"], 90)
+
+    def test_links_lead_and_the_profile_adds_on_top(self):
+        links = {("tv", 11): [{"title": "Suits", "rating": "loved", "from": ("tv", 99)}]}
+        picks = rank(self.catalog, links, set(), WEIGHTS, profile=self.profile, profile_weight=0.25)
+        # A loved link (+50%) outweighs a quarter-weight profile boost.
+        self.assertEqual(picks[0]["tmdb_id"], 11)
+        self.assertEqual(picks[0]["reason"], "Because you loved Suits")
 
     def test_without_a_profile_nothing_changes(self):
         self.assertEqual([p["tmdb_id"] for p in rank(self.catalog, {}, set(), WEIGHTS)], [12, 11, 10])
@@ -105,8 +112,8 @@ class TasteTestTest(unittest.TestCase):
 
     def test_profile_finds_hidden_favorites_better_than_links_alone(self):
         results = run(self.rated, self.catalog, {})
-        self.assertGreater(results[3], results["old"])
-        self.assertEqual(set(results), {"old", 1, 2, 3, 5})
+        self.assertGreater(results[best(results)], results["old"])
+        self.assertEqual(len(results), 1 + 4 * 3)
 
     def test_same_seed_same_answer(self):
         self.assertEqual(run(self.rated, self.catalog, {}), run(self.rated, self.catalog, {}))
@@ -115,10 +122,15 @@ class TasteTestTest(unittest.TestCase):
         self.assertIsNone(run(self.rated[:3], self.catalog, {}))
         self.assertIn("at least 4", report(None))
 
-    def test_report_marks_the_best_strength(self):
-        text = report({"old": 0.1, 1: 0.4, 2: 0.5, 3: 0.45, 5: 0.3})
-        self.assertIn("strength 2: 50%  <- best", text)
-        self.assertIn("Old ranking (TMDB links only): 10%", text)
+    def test_report_marks_the_best_setting(self):
+        results = {"old": 0.6, (0.1, 3): 0.62, (0.1, 5): 0.7, (0.5, 3): 0.7, (0.5, 5): 0.4}
+        text = report(results)
+        self.assertEqual(best(results), (0.1, 5))  # a tie goes to the smaller weight
+        self.assertIn("Old ranking (TMDB links only): 60%", text)
+        self.assertIn("Best: weight 0.1, strength 5 at 70% (marked *), which beats the old ranking.", text)
+
+    def test_report_says_when_nothing_beats_the_old_ranking(self):
+        self.assertIn("does not beat", report({"old": 0.64, (0.25, 5): 0.5}))
 
 
 if __name__ == "__main__":
