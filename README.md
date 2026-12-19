@@ -92,7 +92,7 @@ python -m next_up.services
 python -m next_up.sync
 ```
 
-It saves the 100 most popular titles on each service, what's new or coming soon, and what may leave soon, then looks up scores for titles that don't have them yet. A sync uses about 7 Watchmode requests (the free plan allows 2,500 a month) and up to 400 OMDb lookups (the free plan allows 1,000 a day). Run it again to finish scoring if it stops early.
+It saves the 250 most popular titles on each service (the most Watchmode returns in one request), what's new or coming soon, and what may leave soon, then looks up scores for titles that don't have them yet. A sync uses about 7 Watchmode requests (the free plan allows 2,500 a month) and up to 400 OMDb lookups (the free plan allows 1,000 a day). Run it again to finish scoring if it stops early.
 
 **Your change for this phase:** add or remove a service in `MY_SERVICES` in `next_up/config.py`, then rerun the sync.
 
