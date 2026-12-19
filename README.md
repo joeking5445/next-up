@@ -6,7 +6,7 @@ Next Up recommends TV shows and movies that are streaming right now on my servic
 
 One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
 
-> Status: **Live, phase 5c.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be filtered by mood, saved to My list, or dismissed with a reason. See the [plan](docs/plan.md).
+> Status: **Live, phase 7a.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be filtered by mood, saved to My list, or dismissed with a reason. See the [plan](docs/plan.md).
 
 ---
 
@@ -138,7 +138,21 @@ A title fits a chip if it has one of the chip's genres, or a TMDB keyword with o
 
 **Your change for this phase:** the chips are defined in `QUICK_FILTERS` in `next_up/config.py`. Add one (say, "True crime" or "Space"), and it appears on your phone after the next nightly run.
 
-Next: **Ask Next Up**, where you type what you're in the mood for.
+## Smarter taste (phase 7a)
+
+The ranking now learns a **taste profile** from everything you've rated:
+
+- Each genre and TMDB keyword gets a score from the titles it appears in: **loved +2, liked +1, meh -1, bailed -2**, divided by how often it's been seen plus 2, so one title can't make a keyword look like a passion.
+- **Rare keywords count more** than common ones. "nfl" says more about a title than "based on novel or book."
+- A title's taste score is the sum of its features, squashed into -1 to 1.
+
+The taste boost is now the stronger of two signals: the TMDB "people who liked this also liked" links, and the profile. A title the profile thinks you'd dislike can drop to half its score. New reasons appear, like "Fits your taste for nfl and documentary."
+
+**Does it work? A taste test.** `python -m next_up.evaluate` hides a quarter of the titles you loved, builds your taste from the rest, then checks how many hidden favorites the old and new rankings put in the top 20 out of everything on your services. It averages five random splits. The nightly job prints the result every night.
+
+**Your change for this phase:** read the taste test, then set `TASTE_STRENGTH` in `next_up/config.py` to the strength it marks as best.
+
+Next: **microgenres** (sports documentary, high fantasy, crime documentary), then **Ask Next Up**.
 
 ## Use it online (phase 4b)
 
@@ -172,6 +186,8 @@ A new rating hides that title right away; the order of picks is recalculated ove
 - [x] **Phase 5a** Dismiss a pick with a reason, My list, app icon
 - [x] **Phase 5b** Descriptions, details sheet, Not my genre
 - [x] **Phase 5c** Quick filters: Documentary, Sports, Music, Feel-good
+- [x] **Phase 7a** Smarter taste: a genre and keyword taste profile, negative signals, and a taste test
+- [ ] **Phase 7b** Microgenres, with a For you chip row
 - [ ] **Phase 6** Ask Next Up: type what you're in the mood for
 - [ ] **Later** Weekly hit rate, two-viewer mode
 
