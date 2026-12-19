@@ -24,8 +24,9 @@ GRID_SIZE = 24
 MAX_TASTE_DRIVERS = 12
 
 # How many of the most popular titles to save from each service per sync.
+# 250 is the most Watchmode returns in one request.
 # Each service costs one Watchmode request per sync, whatever this number is.
-TITLES_PER_SERVICE = 100
+TITLES_PER_SERVICE = 250
 
 # Most score lookups per sync. OMDb's free plan allows 1,000 a day, so this
 # leaves room to run the sync more than once. Titles already scored are
