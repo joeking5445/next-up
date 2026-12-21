@@ -69,6 +69,9 @@
   .sheet-panel .about { font-size: 15px; line-height: 1.55; }
   .chip-pick { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
   .chip-pick.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+  .ask { display: flex; gap: 8px; margin: 0 0 16px; }
+  .ask input { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
+  .answer { font-size: 16px; line-height: 1.45; margin: 0 0 12px; }
   footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
 </style>
 </head>
@@ -291,7 +294,50 @@
         ? `No ${chosen.label.toLowerCase()} picks yet. New chips fill in after the nightly update.`
         : "Nothing to show. Try another filter."));
     }
-    view.replaceChildren(kinds, moods, list);
+    view.replaceChildren(askBox(), kinds, moods, list);
+  }
+
+  // Ask Next Up -------------------------------------------------------------
+
+  // A box for asking in your own words: "a funny show under 30 minutes".
+  function askBox(question = "") {
+    const form = el("form", { class: "ask" });
+    const input = el("input", { type: "text", name: "question", maxlength: "300", "aria-label": "Ask Next Up",
+      placeholder: "Ask Next Up: \"a feel-good movie under 2 hours\"" });
+    input.value = question;
+    form.append(input, el("button", { class: "action", type: "submit" }, "Ask"));
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (input.value.trim()) askNextUp(input.value.trim());
+    };
+    return form;
+  }
+
+  async function askNextUp(question) {
+    heading.textContent = "Ask Next Up";
+    subhead.textContent = "Claude is looking through what's on your services...";
+    errorBox.textContent = "";
+    view.replaceChildren(askBox(question));
+    let body;
+    try {
+      body = await post("/api/ask", { question });
+    } catch (error) {
+      subhead.textContent = "";
+      // The Codespace app has no Ask Next Up, only the live website does.
+      errorBox.textContent = error instanceof SyntaxError ? "Ask Next Up works on the live website." : error.message;
+      return;
+    }
+    subhead.textContent = `You asked: ${question}`;
+    const list = el("div");
+    if (body.message) list.append(el("p", { class: "answer" }, body.message));
+    body.titles.forEach((title, index) => list.append(pickCard(title, index + 1)));
+    if (!body.titles.length) list.append(el("p", { class: "muted" }, "No titles this time. Try asking a different way."));
+    const cents = body.cost_dollars * 100;
+    list.append(el("p", { class: "muted" }, `Answered by Claude Haiku. Cost about ${cents < 0.1 ? "less than 0.1" : cents.toFixed(1)} cents.`));
+    const back = el("button", { class: "ghost", type: "button" }, "Back to tonight's picks");
+    back.onclick = () => showPicks();
+    list.append(back);
+    view.append(list);
   }
 
   function pickCard(pick, number) {

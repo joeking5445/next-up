@@ -49,6 +49,8 @@ jobs:
           secrets: |
             APP_PASSWORD
             MCP_TOKEN
+            ANTHROPIC_API_KEY
         env:
           APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
           MCP_TOKEN: ${{ secrets.MCP_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
