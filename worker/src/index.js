@@ -56,6 +56,12 @@ export default {
       }
       return handleMcp(request, env.DB);
     }
+    // Claude checks these standard addresses to see whether a connector needs
+    // a sign-in. Without this they redirected to the password page, which
+    // looked like a broken sign-in setup, so Claude gave up.
+    if (url.pathname.startsWith("/.well-known/")) {
+      return json({ error: "Not found" }, 404);
+    }
     if (url.pathname === "/login") {
       return request.method === "POST" ? signIn(request, env) : loginPage();
     }
