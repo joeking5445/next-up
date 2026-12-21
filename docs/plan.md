@@ -16,7 +16,8 @@ Five phases. Each one ships as its own pull request and includes one small chang
 | 5c. Quick filters | Documentary, Sports, Music and Feel-good chips on Tonight's picks | Add or change a chip in `QUICK_FILTERS` | How genres and keywords become filters |
 | 7a. Smarter taste | A taste profile from genres and keywords, meh and bailed push titles down, a hide-and-seek taste test | Set `TASTE_STRENGTH` from the taste test | Why the test hides favorites, and why it shuffles before ranking |
 | 7b. Microgenres | Sports documentary, high fantasy, crime documentary and more, with a For you chip row | Edit the microgenre list | How genres and keywords combine |
-| 6. Ask Next Up | Type or say what you're in the mood for; Claude picks from what's on your services and says why | Write the first eval: did it understand the ask? | How an AI feature is judged |
+| 8. Claude connector | Next Up as a connector for the Claude app: picks, search, taste, My list, save and rate | Set up the connector and ask Claude what to watch | What MCP is, and how a secret address protects it |
+| Later: Ask Next Up in the app | Type or say what you're in the mood for; Claude picks from what's on your services and says why | Write the first eval: did it understand the ask? | How an AI feature is judged |
 | Later | Weekly hit rate (a small eval), two-viewer mode | Read the hit rate and decide one change | How he knows the picks are good |
 
 ## Open questions

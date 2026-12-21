@@ -48,5 +48,7 @@ jobs:
           wranglerVersion: "4.173.1"
           secrets: |
             APP_PASSWORD
+            MCP_TOKEN
         env:
           APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+          MCP_TOKEN: ${{ secrets.MCP_TOKEN }}

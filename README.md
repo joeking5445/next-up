@@ -6,7 +6,7 @@ Next Up recommends TV shows and movies that are streaming right now on my servic
 
 One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
 
-> Status: **Live, phase 7a.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be filtered by mood, saved to My list, or dismissed with a reason. See the [plan](docs/plan.md).
+> Status: **Live, phase 8.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be filtered by mood, saved to My list, or dismissed with a reason. See the [plan](docs/plan.md).
 
 ---
 
@@ -152,7 +152,31 @@ The taste boost is now the stronger of two signals: the TMDB "people who liked t
 
 **Your change for this phase:** read the taste test, then set `TASTE_STRENGTH` in `next_up/config.py` to the strength it marks as best.
 
-Next: **microgenres** (sports documentary, high fantasy, crime documentary), then **Ask Next Up**.
+## Ask Claude about Next Up (phase 8)
+
+Next Up is also a **connector for the Claude app**, a small MCP server inside the website. Ask Claude on your phone, "what should I watch tonight, maybe a music doc?", and Claude reads your picks, your taste and what's streaming through these tools:
+
+| Tool | What it does |
+|---|---|
+| `get_tonights_picks` | Your ranked picks, optionally shows or movies only, or one quick filter |
+| `search_catalog` | Searches everything on your services by title, genres, keywords and description |
+| `get_my_taste` | What you loved, liked, found meh or bailed on, and genres you turned down |
+| `get_my_list` | Your saved titles |
+| `save_to_my_list` | Saves a title (only when you ask) |
+| `rate_title` | Rates a title you watched (only when you ask) |
+
+It uses your Claude plan, not the Claude API, so there's no extra bill.
+
+**How it's protected:** the connector lives at a private address, `/mcp/` followed by a long secret code (the `MCP_TOKEN` secret). A wrong or missing code gets the same "not found" as any other address. Anyone with the full address can use the tools, so keep it private like a password.
+
+**Set it up:**
+
+1. Make a long random code, at least 32 letters and numbers (a password manager's generator works well). Save it as a GitHub Actions secret named `MCP_TOKEN`.
+2. Run **Deploy website** from the Actions tab.
+3. In Claude: **Customize**, then **Connectors**, then **Add custom connector**. Name: `Next Up`. URL: `https://<your app address>/mcp/<your code>`. Authentication: **No sign-in**.
+4. Ask Claude what to watch.
+
+Next: **microgenres** (sports documentary, high fantasy, crime documentary).
 
 ## Use it online (phase 4b)
 
@@ -188,7 +212,8 @@ A new rating hides that title right away; the order of picks is recalculated ove
 - [x] **Phase 5c** Quick filters: Documentary, Sports, Music, Feel-good
 - [x] **Phase 7a** Smarter taste: a genre and keyword taste profile, negative signals, and a taste test
 - [ ] **Phase 7b** Microgenres, with a For you chip row
-- [ ] **Phase 6** Ask Next Up: type what you're in the mood for
+- [x] **Phase 8** A Next Up connector for the Claude app: ask Claude what to watch
+- [ ] **Later** Ask Next Up inside the app, with the Claude API
 - [ ] **Later** Weekly hit rate, two-viewer mode
 
 ## How this is built
