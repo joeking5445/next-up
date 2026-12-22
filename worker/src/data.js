@@ -90,3 +90,31 @@ export async function watchlist(db) {
   ).bind(VIEWER).all();
   return { items: results.map(withLinks) };
 }
+
+// Scores as one line of text, such as "RT 99%, IMDb 8.0, Metacritic 91".
+export function scoreText(row) {
+  const parts = [];
+  if (row.rt_score != null) parts.push(`RT ${row.rt_score}%`);
+  if (row.imdb_score != null) parts.push(`IMDb ${(row.imdb_score / 10).toFixed(1)}`);
+  if (row.metacritic_score != null) parts.push(`Metacritic ${row.metacritic_score}`);
+  return parts.join(", ");
+}
+
+// Full cards for titles Ask Next Up chose, in the order given: where each
+// streams, details, scores and a poster if Next Up has one.
+export async function titleCards(db, keys) {
+  const cards = [];
+  for (const { kind, tmdb_id } of keys) {
+    const row = await db.prepare(
+      `SELECT c.kind, c.tmdb_id, c.title, c.year, c.rt_score, c.imdb_score, c.metacritic_score, ${DETAILS},
+              COALESCE((SELECT t.poster_url FROM titles t WHERE t.kind = c.kind AND t.tmdb_id = c.tmdb_id),
+                       (SELECT p.poster_url FROM picks p WHERE p.kind = c.kind AND p.tmdb_id = c.tmdb_id LIMIT 1),
+                       (SELECT g.poster_url FROM grid_queue g WHERE g.kind = c.kind AND g.tmdb_id = c.tmdb_id LIMIT 1)) AS poster_url,
+              (SELECT GROUP_CONCAT(a.service, ', ') FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id) AS services
+       FROM catalog c LEFT JOIN title_details td ON td.kind = c.kind AND td.tmdb_id = c.tmdb_id
+       WHERE c.kind = ? AND c.tmdb_id = ?`,
+    ).bind(kind, tmdb_id).first();
+    if (row) cards.push(withLinks({ ...row, scores: scoreText(row) }));
+  }
+  return cards;
+}

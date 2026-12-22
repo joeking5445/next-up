@@ -8,7 +8,7 @@
 // The address includes a long secret code (the MCP_TOKEN secret), so only
 // someone with the exact address can use it. That's checked in index.js.
 
-import { PICKS_SHOWN, VIEWER, picks, profile, saveTitle, watchlist } from "./data.js";
+import { PICKS_SHOWN, VIEWER, picks, profile, saveTitle, scoreText, watchlist } from "./data.js";
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const RATINGS = ["loved", "liked", "meh", "bailed"];
@@ -225,14 +225,6 @@ async function findTitle(db, args) {
   ).bind(kind, args.tmdb_id).first();
   if (!row) throw new Error("That title isn't in Next Up. Use an id from get_tonights_picks or search_catalog.");
   return row;
-}
-
-function scoreText(row) {
-  const parts = [];
-  if (row.rt_score != null) parts.push(`RT ${row.rt_score}%`);
-  if (row.imdb_score != null) parts.push(`IMDb ${(row.imdb_score / 10).toFixed(1)}`);
-  if (row.metacritic_score != null) parts.push(`Metacritic ${row.metacritic_score}`);
-  return parts.join(", ");
 }
 
 // Only the fields that help Claude answer, with empty ones left out.

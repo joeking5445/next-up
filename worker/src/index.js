@@ -23,6 +23,7 @@ import {
 } from "./logic.js";
 import { VIEWER, filters, grid, picks, profile, saveTitle, watchlist } from "./data.js";
 import { handleMcp } from "./mcp.js";
+import { ask, validateQuestion } from "./ask.js";
 
 
 // Files anyone can load, even before signing in: the icon and app details,
@@ -77,6 +78,7 @@ export default {
         return json(await picks(env.DB, url.searchParams.get("kind"), url.searchParams.get("filter")));
       }
       if (url.pathname === "/api/filters") return json(await filters(env.DB));
+      if (url.pathname === "/api/ask" && request.method === "POST") return askNextUp(request, env);
       if (url.pathname === "/api/grid") return json(await grid(env.DB));
       if (url.pathname === "/api/profile") return json(await profile(env.DB));
       if (url.pathname === "/api/ratings" && request.method === "POST") return saveRatings(request, env.DB);
@@ -91,6 +93,24 @@ export default {
     return json({ error: "Not found" }, 404);
   },
 };
+
+// Ask Next Up: one question in, Claude's suggestions out (see ask.js).
+async function askNextUp(request, env) {
+  if (!env.ANTHROPIC_API_KEY) {
+    return json({ error: "Ask Next Up isn't set up yet. It needs the ANTHROPIC_API_KEY secret." }, 503);
+  }
+  let question;
+  try {
+    question = validateQuestion((await request.json().catch(() => ({}))).question);
+  } catch (error) {
+    return json({ error: error.message }, 400);
+  }
+  try {
+    return json(await ask(question, env.DB, env.ANTHROPIC_API_KEY));
+  } catch (error) {
+    return json({ error: error.message }, 502);
+  }
+}
 
 async function saveRatings(request, db) {
   let items;

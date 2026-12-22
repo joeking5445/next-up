@@ -6,7 +6,7 @@ Next Up recommends TV shows and movies that are streaming right now on my servic
 
 One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
 
-> Status: **Live, phase 8.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be filtered by mood, saved to My list, or dismissed with a reason. See the [plan](docs/plan.md).
+> Status: **Live, phase 9a.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be filtered by mood, saved to My list, or dismissed with a reason. See the [plan](docs/plan.md).
 
 ---
 
@@ -176,7 +176,16 @@ It uses your Claude plan, not the Claude API, so there's no extra bill.
 3. In Claude: **Customize**, then **Connectors**, then **Add custom connector**. Name: `Next Up`. URL: `https://<your app address>/mcp/<your code>`. Authentication: **No sign-in**.
 4. Ask Claude what to watch.
 
-Next: **microgenres** (sports documentary, high fantasy, crime documentary).
+## Ask Next Up (phase 9a)
+
+At the top of Tonight's picks, type what you're in the mood for: "a feel-good movie under 2 hours" or "something like Ted Lasso." Claude searches your catalog with the connector's read-only tools and suggests up to 3 titles, each with a line on why it fits you.
+
+- **It uses the Claude API**, which is billed separately from a Claude plan, with prepaid credit. It runs on Haiku, Claude's cheapest model, at roughly a few hundredths of a cent per question. Each answer shows what it cost.
+- **It can't make things up.** Only titles a tool actually returned are shown.
+- **It only reads.** Asking never saves or rates anything.
+- **Set it up:** buy a small amount of API credit in the Claude Console, create an API key, and save it as the GitHub Actions secret `ANTHROPIC_API_KEY`. Then run **Deploy website**.
+
+Next: an eval for Ask Next Up (a fixed set of test questions), then **microgenres**.
 
 ## Use it online (phase 4b)
 
@@ -213,7 +222,8 @@ A new rating hides that title right away; the order of picks is recalculated ove
 - [x] **Phase 7a** Smarter taste: a genre and keyword taste profile, negative signals, and a taste test
 - [ ] **Phase 7b** Microgenres, with a For you chip row
 - [x] **Phase 8** A Next Up connector for the Claude app: ask Claude what to watch
-- [ ] **Later** Ask Next Up inside the app, with the Claude API
+- [x] **Phase 9a** Ask Next Up: type what you're in the mood for
+- [ ] **Phase 9b** An eval for Ask Next Up
 - [ ] **Later** Weekly hit rate, two-viewer mode
 
 ## How this is built
