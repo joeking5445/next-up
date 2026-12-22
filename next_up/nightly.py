@@ -24,7 +24,7 @@ import urllib.error
 
 from next_up import cloud, db, evaluate
 from next_up.candidates import build_grid
-from next_up.config import GRID_QUEUE_SIZE, PICKS_STORED, QUICK_FILTERS
+from next_up.config import GRID_QUEUE_SIZE, PICKS_STORED, PICKS_STORED_ALL, QUICK_FILTERS
 from next_up.filters import chips, filter_list
 from next_up.picks import add_details, build_picks
 from next_up.sync import omdb_scores, run_sync
@@ -43,7 +43,8 @@ def prepare(conn, tmdb, log=print):
     add_details(conn, tmdb, catalog)
     log(f"  details: {len(catalog)} titles checked")
     for list_name, kind in PICK_LISTS.items():
-        picks = build_picks(conn, tmdb, kind=kind, count=PICKS_STORED)
+        count = PICKS_STORED_ALL if list_name == "all" else PICKS_STORED
+        picks = build_picks(conn, tmdb, kind=kind, count=count)
         db.save_pick_list(conn, list_name, picks)
         log(f"  {list_name}: {len(picks)} picks")
     for key in QUICK_FILTERS:

@@ -49,6 +49,9 @@ PICKS_COUNT = 10
 # nightly job saves. Extra room means rating titles during the day never
 # leaves the screens empty before the next night's run.
 PICKS_STORED = 50
+# The main list keeps more, so the Ask eval can check a "near surprise"
+# (taste rank 50 to 150).
+PICKS_STORED_ALL = 150
 GRID_QUEUE_SIZE = 96
 
 # YOUR CHANGE (phase 5c): the quick filter chips on Tonight's picks.
