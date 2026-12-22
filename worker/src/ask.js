@@ -11,8 +11,14 @@
 import { TOOLS, runTool } from "./mcp.js";
 import { titleCards } from "./data.js";
 
-// Haiku is Claude's fastest and cheapest model, plenty for this job.
-export const ASK_MODEL = "claude-haiku-5-5";
+// The website uses Haiku, Claude's fastest and cheapest model. The Ask eval
+// can try Sonnet too, to see whether a pricier model answers better.
+// Prices are dollars per million tokens, to show what each answer cost.
+export const MODELS = {
+  haiku: { id: "claude-haiku-5-5", label: "Claude Haiku", price: { input: 0.10, output: 0.50 } },
+  sonnet: { id: "claude-sonnet-5-5", label: "Claude Sonnet", price: { input: 2, output: 10 } },
+};
+export const ASK_MODEL = MODELS.haiku.id;
 
 // TRY IT: how many titles each answer suggests. Change it, merge, and ask again.
 export const MOST_TITLES = 3;
@@ -21,8 +27,6 @@ export const MAX_QUESTION = 300;
 // Each step is one call to Claude, so this caps the cost of a question.
 export const MAX_STEPS = 4;
 const MAX_TOKENS = 1000;
-// Dollars per million tokens for Haiku, to show what each answer cost.
-const PRICE = { input: 0.10, output: 0.50 };
 
 // Only tools that read. Asking never saves or rates anything.
 export const ASK_TOOLS = TOOLS.filter((t) => t.annotations.readOnlyHint)
@@ -42,13 +46,15 @@ export function validateQuestion(question) {
   return text;
 }
 
-export async function ask(question, db, apiKey, fetchFn = fetch) {
+export async function ask(question, db, apiKey, fetchFn = fetch, modelName = "haiku") {
+  const model = MODELS[modelName];
+  if (!model) throw new Error(`Unknown model: ${modelName}`);
   const messages = [{ role: "user", content: question }];
   const seen = new Set();
   const usage = { input_tokens: 0, output_tokens: 0 };
 
   for (let step = 1; step <= MAX_STEPS; step++) {
-    const body = { model: ASK_MODEL, max_tokens: MAX_TOKENS, system: SYSTEM, tools: ASK_TOOLS, messages };
+    const body = { model: model.id, max_tokens: MAX_TOKENS, system: SYSTEM, tools: ASK_TOOLS, messages };
     // On the last step Claude has to answer with what it has.
     if (step === MAX_STEPS) body.tool_choice = { type: "none" };
     const reply = await callClaude(fetchFn, apiKey, body);
@@ -57,7 +63,7 @@ export async function ask(question, db, apiKey, fetchFn = fetch) {
 
     if (reply.stop_reason !== "tool_use") {
       const text = reply.content.filter((b) => b.type === "text").map((b) => b.text).join("\n");
-      return finish(text, seen, db, usage);
+      return finish(text, seen, db, usage, model);
     }
     messages.push({ role: "assistant", content: reply.content });
     const results = [];
@@ -85,7 +91,7 @@ async function useTool(block, db, seen) {
   }
 }
 
-async function finish(text, seen, db, usage) {
+async function finish(text, seen, db, usage, model) {
   const answer = parseAnswer(text);
   const chosen = [];
   for (const t of answer.titles) {
@@ -99,8 +105,7 @@ async function finish(text, seen, db, usage) {
     ...card,
     reason: picked.find((p) => p.kind === card.kind && p.tmdb_id === card.tmdb_id)?.why || "",
   }));
-  const cost = (usage.input_tokens * PRICE.input + usage.output_tokens * PRICE.output) / 1e6;
-  return { message: answer.message, titles, model: ASK_MODEL, usage, cost_dollars: Number(cost.toFixed(5)) };
+  return { message: answer.message, titles, model: model.id, usage, cost_dollars: costOf(usage, model) };
 }
 
 // Claude is asked for JSON, but take its words as the message if it isn't.
@@ -123,7 +128,12 @@ export function parseAnswer(text) {
   return { message: text.trim(), titles: [] };
 }
 
-async function callClaude(fetchFn, apiKey, body) {
+export function costOf(usage, model) {
+  const cost = (usage.input_tokens * model.price.input + usage.output_tokens * model.price.output) / 1e6;
+  return Number(cost.toFixed(5));
+}
+
+export async function callClaude(fetchFn, apiKey, body) {
   const response = await fetchFn("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },

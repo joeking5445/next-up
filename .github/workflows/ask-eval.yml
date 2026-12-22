@@ -1,0 +1,40 @@
+name: Ask eval
+
+# Asks Ask Next Up every test question in worker/eval/questions.json,
+# grades the answers, and shows a score card on this run's page.
+# Press "Run workflow" on the Actions tab and pick a model.
+# It reads the live database and costs a few cents. It never changes anything.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Which Claude model answers"
+        type: choice
+        options: [haiku, sonnet]
+        default: haiku
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Ask the questions and grade the answers
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: node worker/eval/run.js ${{ inputs.model }}
+      - name: Keep the score card
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ask-eval-${{ inputs.model }}
+          path: |
+            ask-eval-score-card.md
+            ask-eval-results.json
+          if-no-files-found: ignore

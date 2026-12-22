@@ -6,7 +6,7 @@ Next Up recommends TV shows and movies that are streaming right now on my servic
 
 One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
 
-> Status: **Live, phase 9a.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be filtered by mood, saved to My list, or dismissed with a reason. See the [plan](docs/plan.md).
+> Status: **Live, phase 9b.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be filtered by mood, saved to My list, or dismissed with a reason. See the [plan](docs/plan.md).
 
 ---
 
@@ -185,7 +185,17 @@ At the top of Tonight's picks, type what you're in the mood for: "a feel-good mo
 - **It only reads.** Asking never saves or rates anything.
 - **Set it up:** buy a small amount of API credit in the Claude Console, create an API key, and save it as the GitHub Actions secret `ANTHROPIC_API_KEY`. Then run **Deploy website**.
 
-Next: an eval for Ask Next Up (a fixed set of test questions), then **microgenres**.
+## The Ask eval (phase 9b)
+
+An eval is a repeatable test for an AI feature: fixed questions, a rule for grading each answer, and a score you compare after every change. The Ask eval asks the 10 questions in `worker/eval/questions.json` and grades each answer three ways:
+
+1. **Rules every answer must pass** (code): 1 to 3 titles, on your services, not already rated, well reviewed.
+2. **The question's own checks** (code): for "a movie under 90 minutes," only movies, each 90 minutes or less.
+3. **An AI judge** (LLM-as-a-judge): Claude Sonnet reads the answer and scores it 1 to 5 against the definition of a good answer. Pass at 4.
+
+**Run it:** on the Actions tab, open **Ask eval**, press **Run workflow**, and pick Haiku or Sonnet. The score card appears on the run's page. It reads the live database, costs a few cents, and changes nothing.
+
+Next: **microgenres**.
 
 ## Use it online (phase 4b)
 
@@ -223,7 +233,7 @@ A new rating hides that title right away; the order of picks is recalculated ove
 - [ ] **Phase 7b** Microgenres, with a For you chip row
 - [x] **Phase 8** A Next Up connector for the Claude app: ask Claude what to watch
 - [x] **Phase 9a** Ask Next Up: type what you're in the mood for
-- [ ] **Phase 9b** An eval for Ask Next Up
+- [x] **Phase 9b** The Ask eval: 10 test questions, code checks and an AI judge
 - [ ] **Later** Weekly hit rate, two-viewer mode
 
 ## How this is built
