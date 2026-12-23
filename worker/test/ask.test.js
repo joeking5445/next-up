@@ -129,3 +129,12 @@ test("questions must be short and not empty", () => {
   assert.throws(() => validateQuestion("x".repeat(301)), /under 300/);
   assert.throws(() => validateQuestion(42), /Type what/);
 });
+
+test("titles from get_surprises can be shown (the second Ask eval found they were dropped)", async () => {
+  const db = seeded();
+  db.sqlite.exec("INSERT INTO picks (list, position, kind, tmdb_id, title, score) VALUES ('all', 60, 'movie', 2, 'Summer of Soul', 1)");
+  const answer = JSON.stringify({ message: "A surprise.", titles: [{ kind: "movie", tmdb_id: 2, why: "Something different" }] });
+  const claude = fakeClaude(toolUse("get_surprises", {}), final(answer));
+  const result = await ask("surprise me", db, "k", claude.fetchFn);
+  assert.deepEqual(result.titles.map((t) => t.title), ["Summer of Soul"]);
+});
