@@ -11,6 +11,9 @@ import { MODELS, callClaude, costOf } from "../src/ask.js";
 // A stronger model than the one being tested, so the judge isn't grading itself.
 export const JUDGE_MODEL = "sonnet";
 export const JUDGE_PASS = 4;
+// Room for the judge's reason. At 300, half the first run's replies were cut
+// off mid-sentence and couldn't be read.
+export const JUDGE_MAX_TOKENS = 800;
 
 // Adds what the checks need but the answer card doesn't carry.
 export async function enrich(db, titles) {
@@ -136,13 +139,13 @@ The app's message: ${JSON.stringify(answer.message || "")}
 The titles it showed: ${JSON.stringify(shown, null, 1)}
 
 Score 1 to 5, where 5 fully meets the definition and 1 misses it. Reply with only JSON:
-{"score": 4, "reason": "one or two sentences"}`;
+{"score": 4, "reason": "one or two short sentences, under 50 words"}`;
 }
 
 export async function judge(fetchFn, apiKey, q, answer, titles) {
   const model = MODELS[JUDGE_MODEL];
   const reply = await callClaude(fetchFn, apiKey, {
-    model: model.id, max_tokens: 300, messages: [{ role: "user", content: judgePrompt(q, answer, titles) }],
+    model: model.id, max_tokens: JUDGE_MAX_TOKENS, messages: [{ role: "user", content: judgePrompt(q, answer, titles) }],
   });
   const text = reply.content.filter((b) => b.type === "text").map((b) => b.text).join("");
   const cost = costOf({ input_tokens: reply.usage?.input_tokens || 0, output_tokens: reply.usage?.output_tokens || 0 }, model);

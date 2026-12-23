@@ -85,6 +85,9 @@ test("the judge's score is read, and a broken reply is reported instead of guess
   const ok = await judge(reply('{"score": 4, "reason": "Upbeat picks."}'), "k", q, { message: "" }, []);
   assert.deepEqual([ok.score, ok.reason], [4, "Upbeat picks."]);
   assert.ok(ok.cost_dollars > 0);
+  let asked;
+  await judge(async (url, options) => { asked = JSON.parse(options.body); return reply('{"score": 3, "reason": "x"}')(); }, "k", q, { message: "" }, []);
+  assert.ok(asked.max_tokens >= 800, "enough room that the reason isn't cut off");
   const broken = await judge(reply("I think it's fine"), "k", q, { message: "" }, []);
   assert.equal(broken.score, null);
   assert.match(broken.reason, /couldn't be read/);
