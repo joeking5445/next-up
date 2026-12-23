@@ -68,7 +68,7 @@ test("runs the tools Claude asks for, then shows only titles a tool returned", a
 });
 
 test("Claude only gets tools that read, never save or rate", () => {
-  assert.deepEqual(ASK_TOOLS.map((t) => t.name), ["get_tonights_picks", "search_catalog", "get_my_taste", "get_my_list"]);
+  assert.deepEqual(ASK_TOOLS.map((t) => t.name), ["get_tonights_picks", "search_catalog", "get_surprises", "get_my_taste", "get_my_list"]);
   assert.ok(ASK_TOOLS.every((t) => t.input_schema && t.description));
 });
 

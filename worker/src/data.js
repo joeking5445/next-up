@@ -118,3 +118,25 @@ export async function titleCards(db, keys) {
   }
   return cards;
 }
+
+// "Surprise me": titles ranked 50 to 150 for taste, so related to what the
+// user likes but not their usual picks, and loved by critics. Shuffled, so
+// asking twice gives different surprises.
+export const SURPRISE_RANKS = [50, 150];
+export async function surprises(db, kind, limit) {
+  const { results } = await db.prepare(
+    `SELECT p.kind, p.tmdb_id, p.title, p.year, p.poster_url, p.services, p.reason, p.position + 1 AS taste_rank,
+            c.rt_score, c.imdb_score, c.metacritic_score, ${DETAILS}
+     FROM picks p
+     JOIN catalog c ON c.kind = p.kind AND c.tmdb_id = p.tmdb_id
+     LEFT JOIN title_details td ON td.kind = p.kind AND td.tmdb_id = p.tmdb_id
+     WHERE p.list = 'all' AND p.position BETWEEN ?2 AND ?3 AND (?4 IS NULL OR p.kind = ?4)
+       AND (c.rt_score >= 90 OR (c.rt_score IS NULL AND c.imdb_score >= 80))
+       AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.viewer = ?1 AND r.kind = p.kind
+                       AND r.tmdb_id = p.tmdb_id AND r.rating != 'not_seen')
+       AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.viewer = ?1 AND d.kind = p.kind AND d.tmdb_id = p.tmdb_id)
+       AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.viewer = ?1 AND w.kind = p.kind AND w.tmdb_id = p.tmdb_id)
+     ORDER BY RANDOM() LIMIT ?5`,
+  ).bind(VIEWER, SURPRISE_RANKS[0] - 1, SURPRISE_RANKS[1] - 1, kind, limit).all();
+  return results.map((row) => withLinks({ ...row, scores: scoreText(row) }));
+}

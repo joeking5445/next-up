@@ -7,6 +7,9 @@
 // An answer passes when every code check passes and the judge gives 4 or 5.
 
 import { MODELS, callClaude, costOf } from "../src/ask.js";
+import { minutesOf } from "../src/logic.js";
+
+export { minutesOf };
 
 // A stronger model than the one being tested, so the judge isn't grading itself.
 export const JUDGE_MODEL = "sonnet";
@@ -34,13 +37,6 @@ export async function enrich(db, titles) {
 
 const list = (text) => String(text || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 const has = (text, words) => words.some((w) => list(text).includes(w.toLowerCase()));
-
-// "1h 34m" or "45m" to minutes; null when unknown.
-export function minutesOf(length) {
-  const match = /^(?:(\d+)h)?\s*(?:(\d+)m)?$/.exec(String(length || "").trim());
-  if (!match || (!match[1] && !match[2])) return null;
-  return Number(match[1] || 0) * 60 + Number(match[2] || 0);
-}
 
 function scoreOk(t, rt, imdb) {
   const hasScore = t.rt_score != null || t.imdb_score != null;
