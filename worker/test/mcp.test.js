@@ -49,7 +49,7 @@ test("notifications get an empty 202, and only POST is accepted", async () => {
 test("tools/list names every tool, and read-only tools say so", async () => {
   const { body } = await call(fakeD1(), { jsonrpc: "2.0", id: 1, method: "tools/list" });
   const names = body.result.tools.map((t) => t.name);
-  assert.deepEqual(names, ["get_tonights_picks", "search_catalog", "get_my_taste", "get_my_list", "save_to_my_list", "rate_title"]);
+  assert.deepEqual(names, ["get_tonights_picks", "search_catalog", "get_surprises", "get_my_taste", "get_my_list", "save_to_my_list", "rate_title"]);
   for (const tool of TOOLS) assert.equal(tool.annotations.readOnlyHint, !["save_to_my_list", "rate_title"].includes(tool.name));
 });
 

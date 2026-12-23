@@ -159,7 +159,8 @@ Next Up is also a **connector for the Claude app**, a small MCP server inside th
 | Tool | What it does |
 |---|---|
 | `get_tonights_picks` | Your ranked picks, optionally shows or movies only, or one quick filter |
-| `search_catalog` | Searches everything on your services by title, genres, keywords and description |
+| `search_catalog` | Searches everything on your services by title, genres, keywords and description, with filters for service, release year and movie length |
+| `get_surprises` | Titles just outside your usual taste (taste rank 50 to 150) that critics love |
 | `get_my_taste` | What you loved, liked, found meh or bailed on, and genres you turned down |
 | `get_my_list` | Your saved titles |
 | `save_to_my_list` | Saves a title (only when you ask) |

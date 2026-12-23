@@ -8,14 +8,15 @@
 // The address includes a long secret code (the MCP_TOKEN secret), so only
 // someone with the exact address can use it. That's checked in index.js.
 
-import { PICKS_SHOWN, VIEWER, picks, profile, saveTitle, scoreText, watchlist } from "./data.js";
+import { PICKS_SHOWN, VIEWER, picks, profile, saveTitle, scoreText, surprises, watchlist } from "./data.js";
+import { minutesOf } from "./logic.js";
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const RATINGS = ["loved", "liked", "meh", "bailed"];
 const KINDS = ["tv", "movie"];
 
 const INSTRUCTIONS = `Next Up knows what's streaming on the user's services (HBO Max, Apple TV, Netflix, Peacock, Prime Video in the US), with scores, descriptions and the user's taste.
-For "what should I watch" questions, start with get_tonights_picks, which is already ranked for this user. For a specific mood or topic, also use search_catalog.
+For "what should I watch" questions, start with get_tonights_picks, which is already ranked for this user. For a specific mood, topic, service, era or length, also use search_catalog with its filters. For "surprise me", use get_surprises.
 Only recommend titles that a tool returned, and say which service each is on. Use save_to_my_list or rate_title only when the user asks.`;
 
 const TITLE_KEY = {
@@ -41,15 +42,31 @@ export const TOOLS = [
   {
     name: "search_catalog",
     title: "Search what's streaming",
-    description: "Search every title on the user's services by words in the title, genres, keywords or description, for moods and topics like 'music documentary' or 'heist'. Best scored first. Shows the user's rating if they've rated it.",
+    description: "Search every title on the user's services by words in the title, genres, keywords or description, for moods and topics like 'music documentary' or 'heist'. Filters narrow it by service, release year or movie length; with a filter the words are optional, so 'best on Peacock' is just service: Peacock. Best scored first. Shows the user's rating if they've rated it.",
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string", description: "A few words, such as 'music documentary' or 'british comedy'" },
+        query: { type: "string", description: "A few words, such as 'music documentary' or 'british comedy'. Optional when a filter is used" },
         kind: { type: "string", enum: KINDS, description: "Only shows (tv) or only movies" },
+        service: { type: "string", description: "Only titles on this service, such as Peacock or HBO Max" },
+        year_min: { type: "integer", description: "Released in this year or later" },
+        year_max: { type: "integer", description: "Released in this year or earlier. For 'before 1990', use 1989" },
+        max_minutes: { type: "integer", minimum: 1, description: "Only movies this many minutes or shorter" },
         limit: { type: "integer", minimum: 1, maximum: 25, description: "How many results, 10 if left out" },
       },
-      required: ["query"],
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "get_surprises",
+    title: "Surprise me",
+    description: "Titles just outside the user's usual taste: ranked 50 to 150 for taste, so related to what they like but not their usual picks, and loved by critics (RT 90% or higher, or IMDb 8.0 with no RT score). Use for 'surprise me' or 'something different'. Shuffled each time.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: KINDS, description: "Only shows (tv) or only movies" },
+        limit: { type: "integer", minimum: 1, maximum: 25, description: "How many, 10 if left out" },
+      },
     },
     annotations: { readOnlyHint: true },
   },
@@ -151,7 +168,8 @@ export async function runTool(name, args, db) {
     const body = await picks(db, kindOf(args), args.filter || null, limitOf(args));
     return { picks: body.picks.map(forClaude), note: body.message };
   }
-  if (name === "search_catalog") return { results: await search(db, args.query, kindOf(args), limitOf(args)) };
+  if (name === "search_catalog") return { results: await search(db, args, kindOf(args), limitOf(args)) };
+  if (name === "get_surprises") return { surprises: (await surprises(db, kindOf(args), limitOf(args))).map(forClaude) };
   if (name === "get_my_taste") return taste(db);
   if (name === "get_my_list") return { my_list: (await watchlist(db)).items.map(forClaude) };
   if (name === "save_to_my_list") {
@@ -179,25 +197,49 @@ export async function runTool(name, args, db) {
 }
 
 // Up to six words; every word must appear somewhere in the title, genres,
-// keywords or description. Best scored first.
-async function search(db, query, kind, limit) {
-  const words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
-  if (!words.length) throw new Error("query needs at least one word.");
+// keywords or description. Filters narrow by service, year and movie length.
+// Best scored first.
+function yearOf(args, key) {
+  if (args[key] === undefined || args[key] === null) return null;
+  const year = Number(args[key]);
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new Error(`${key} must be a year, such as 1989.`);
+  return year;
+}
+
+async function search(db, args, kind, limit) {
+  const words = String(args.query || "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+  const service = args.service ? String(args.service).trim() : null;
+  const yearMin = yearOf(args, "year_min");
+  const yearMax = yearOf(args, "year_max");
+  const maxMinutes = args.max_minutes === undefined || args.max_minutes === null ? null : Number(args.max_minutes);
+  if (maxMinutes !== null && (!Number.isInteger(maxMinutes) || maxMinutes < 1)) throw new Error("max_minutes must be a whole number of minutes.");
+  if (!words.length && !service && yearMin === null && yearMax === null && maxMinutes === null) {
+    throw new Error("query needs at least one word, unless you use a filter.");
+  }
   const match = "(LOWER(c.title) LIKE ? OR LOWER(COALESCE(td.genres, '')) LIKE ? OR LOWER(COALESCE(td.keywords, '')) LIKE ? OR LOWER(COALESCE(td.overview, '')) LIKE ?)";
   const params = words.flatMap((w) => Array(4).fill(`%${w}%`));
+  // Length is stored as text like "1h 34m", so it's filtered after the query,
+  // which then has to fetch more rows to have enough left over.
+  const fetchLimit = maxMinutes === null ? limit : 300;
   const { results } = await db.prepare(
     `SELECT c.kind, c.tmdb_id, c.title, c.year, c.rt_score, c.imdb_score, c.metacritic_score,
             td.genres, td.overview, td.length,
             (SELECT GROUP_CONCAT(a.service, ', ') FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id) AS services,
             (SELECT r.rating FROM ratings r WHERE r.viewer = ? AND r.kind = c.kind AND r.tmdb_id = c.tmdb_id) AS my_rating
      FROM catalog c LEFT JOIN title_details td ON td.kind = c.kind AND td.tmdb_id = c.tmdb_id
-     WHERE EXISTS (SELECT 1 FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id)
+     WHERE EXISTS (SELECT 1 FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id
+                   AND (? IS NULL OR LOWER(a.service) = LOWER(?)))
        AND (? IS NULL OR c.kind = ?)
-       AND ${words.map(() => match).join(" AND ")}
+       AND (? IS NULL OR CAST(c.year AS INTEGER) >= ?)
+       AND (? IS NULL OR CAST(c.year AS INTEGER) <= ?)
+       AND (? IS NULL OR c.kind = 'movie')
+       ${words.map(() => `AND ${match}`).join(" ")}
      ORDER BY COALESCE(c.rt_score, c.imdb_score, c.metacritic_score, 0) DESC
      LIMIT ?`,
-  ).bind(VIEWER, kind, kind, ...params, limit).all();
-  return results.map((row) => forClaude({ ...row, scores: scoreText(row) }));
+  ).bind(VIEWER, service, service, kind, kind, yearMin, yearMin, yearMax, yearMax, maxMinutes, ...params, fetchLimit).all();
+  const fits = maxMinutes === null ? results
+    : results.filter((row) => minutesOf(row.length) !== null && minutesOf(row.length) <= maxMinutes);
+  return fits.slice(0, limit).map((row) => forClaude({ ...row, scores: scoreText(row) }));
 }
 
 async function taste(db) {

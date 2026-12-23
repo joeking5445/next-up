@@ -111,3 +111,10 @@ export function pickQuery(kind, filter) {
   if (filter && /^[a-z0-9_]{1,30}$/.test(filter)) return { list: `filter:${filter}`, kind: cleanKind };
   return { list: pickList(kind), kind: null };
 }
+
+// "1h 34m" or "45m" to minutes; null when unknown.
+export function minutesOf(length) {
+  const match = /^(?:(\d+)h)?\s*(?:(\d+)m)?$/.exec(String(length || "").trim());
+  if (!match || (!match[1] && !match[2])) return null;
+  return Number(match[1] || 0) * 60 + Number(match[2] || 0);
+}
