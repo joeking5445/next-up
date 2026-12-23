@@ -33,7 +33,7 @@ export const ASK_TOOLS = TOOLS.filter((t) => t.annotations.readOnlyHint)
   .map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema }));
 
 const SYSTEM = `You help one person choose something to watch tonight, using Next Up, which knows what's streaming on their services, the scores, and their taste.
-Always use the tools before answering. get_tonights_picks is already ranked for this person. search_catalog finds moods and topics, and its filters handle a service ("on Peacock"), an era ("before 1990") or a movie length ("under 90 minutes"). get_surprises is for "surprise me". Use get_my_taste when it helps you tailor the answer.
+Always use the tools before answering. get_tonights_picks is already ranked for this person. search_catalog finds moods and topics, and its filters handle a service ("on Peacock"), an era ("before 1990") or a movie length ("under 90 minutes"). get_surprises is for "surprise me". When someone asks for the best of something, keep the titles in score order, highest first. Use get_my_taste when it helps you tailor the answer.
 Only suggest titles a tool returned. Never suggest a title they already rated.
 Suggest ${MOST_TITLES} titles at most.
 When you're done, reply with only this JSON and nothing else:
@@ -81,7 +81,7 @@ async function useTool(block, db, seen) {
   }
   try {
     const result = await runTool(block.name, block.input || {}, db);
-    for (const row of [...(result.picks || []), ...(result.results || []), ...(result.my_list || [])]) {
+    for (const row of [...(result.picks || []), ...(result.results || []), ...(result.surprises || []), ...(result.my_list || [])]) {
       seen.add(`${row.kind}:${row.tmdb_id}`);
     }
     return { type: "tool_result", tool_use_id: block.id, content: JSON.stringify(result) };
