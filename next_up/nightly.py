@@ -27,7 +27,7 @@ from next_up.candidates import build_grid
 from next_up.config import GRID_QUEUE_SIZE, PICKS_STORED, PICKS_STORED_ALL, QUICK_FILTERS
 from next_up.filters import chips, filter_list
 from next_up.picks import add_details, build_picks
-from next_up.sync import omdb_scores, run_sync
+from next_up.sync import omdb_scores, rt_lookup_from, run_sync
 from next_up.tmdb import TmdbClient
 from next_up.watchmode import WatchmodeClient
 
@@ -61,11 +61,11 @@ def prepare(conn, tmdb, log=print):
     log(evaluate.report(evaluate.run(add_details(conn, tmdb, db.rated_titles(conn)), catalog, db.links_for(conn))))
 
 
-def run_nightly(d1, conn, watchmode, score_lookup, tmdb, log=print):
+def run_nightly(d1, conn, watchmode, score_lookup, tmdb, log=print, rt_lookup=None):
     log("Copying the database down from Cloudflare...")
     cloud.ensure_schema(d1)
     cloud.copy_down(d1, conn)
-    result = run_sync(conn, watchmode, score_lookup, log=log)
+    result = run_sync(conn, watchmode, score_lookup, log=log, rt_lookup=rt_lookup)
     log("Ranking picks and preparing the tap grid...")
     prepare(conn, tmdb, log)
     log("Copying results up to Cloudflare...")
@@ -105,6 +105,8 @@ def main():
                 WatchmodeClient(env["WATCHMODE_API_KEY"]),
                 lambda imdb_id: omdb_scores(imdb_id, env["OMDB_API_KEY"]),
                 TmdbClient(env["TMDB_API_KEY"]),
+                # Optional: without a key the job still runs, minus audience scores.
+                rt_lookup=rt_lookup_from(env),
             )
         except urllib.error.HTTPError as error:
             print(f"A service returned an error ({error.code}) at {error.url.split('?')[0]}. "

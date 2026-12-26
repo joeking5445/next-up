@@ -470,6 +470,7 @@
       if (item.year) title.append(el("span", { class: "year" }, item.year));
       info.append(opensSheet(title, item), el("p", { class: "service" }, item.services || "Not in this week's catalog"));
       info.append(genreTags(item), shortAbout(item));
+      if (item.scores) info.append(el("p", { class: "muted" }, item.scores));
       if (item.leaving_date) info.append(el("p", { class: "warn" }, `May leave by ${item.leaving_date}`));
       const actions = el("div", { class: "actions" });
       const watched = el("button", { class: "ghost", type: "button" }, "Watched it");

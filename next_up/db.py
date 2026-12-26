@@ -81,6 +81,8 @@ CREATE TABLE IF NOT EXISTS catalog (
     rt_score INTEGER,
     metacritic_score INTEGER,
     scores_checked_at TEXT,
+    rt_audience_score INTEGER,
+    rt_checked_at TEXT,
     PRIMARY KEY (kind, tmdb_id)
 );
 CREATE TABLE IF NOT EXISTS availability (
@@ -192,6 +194,8 @@ TITLE_FIELDS = ("kind", "tmdb_id", "title", "year", "poster_url")
 # again is harmless.
 MIGRATIONS = [
     "ALTER TABLE title_details ADD COLUMN keywords TEXT",
+    "ALTER TABLE catalog ADD COLUMN rt_audience_score INTEGER",
+    "ALTER TABLE catalog ADD COLUMN rt_checked_at TEXT",
 ]
 
 
@@ -356,6 +360,37 @@ def save_scores(conn, kind, tmdb_id, scores):
     conn.commit()
 
 
+def titles_needing_rt(conn, limit, recheck_days):
+    """Titles whose Rotten Tomatoes scores were never checked, or not lately.
+
+    Never-checked titles go first, and among those, the ones in your picks,
+    because those are the ones you see.
+    """
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=recheck_days)).isoformat()
+    rows = conn.execute(
+        """SELECT c.kind, c.tmdb_id FROM catalog c
+           WHERE (c.rt_checked_at IS NULL OR c.rt_checked_at < ?)
+             AND EXISTS (SELECT 1 FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id)
+           ORDER BY c.rt_checked_at IS NOT NULL,
+                    NOT EXISTS (SELECT 1 FROM picks p WHERE p.kind = c.kind AND p.tmdb_id = c.tmdb_id),
+                    c.rt_checked_at, c.tmdb_id
+           LIMIT ?""",
+        (cutoff, limit),
+    )
+    return [dict(row) for row in rows]
+
+
+def save_rt_scores(conn, kind, tmdb_id, scores):
+    """Save both Rotten Tomatoes scores. A missing one never erases a score already found."""
+    conn.execute(
+        """UPDATE catalog SET rt_score = COALESCE(?, rt_score),
+                  rt_audience_score = COALESCE(?, rt_audience_score), rt_checked_at = ?
+           WHERE kind = ? AND tmdb_id = ?""",
+        (scores.get("critics"), scores.get("audience"), now(), kind, tmdb_id),
+    )
+    conn.commit()
+
+
 def record_sync(conn, watchmode_requests, scores_looked_up):
     conn.execute(
         "INSERT INTO sync_runs (finished_at, watchmode_requests, scores_looked_up) VALUES (?, ?, ?)",
@@ -369,6 +404,7 @@ def catalog_summary(conn):
     rows = conn.execute(
         """SELECT a.service, COUNT(*) AS titles,
                   SUM(c.rt_score IS NOT NULL) AS with_rt,
+                  SUM(c.rt_audience_score IS NOT NULL) AS with_audience,
                   SUM(c.scores_checked_at IS NOT NULL) AS checked
            FROM availability a JOIN catalog c ON c.kind = a.kind AND c.tmdb_id = a.tmdb_id
            GROUP BY a.service ORDER BY a.service"""
@@ -429,7 +465,8 @@ def links_for(conn, viewer="me"):
 def catalog_with_services(conn):
     """Every title on your services, with its scores, services and poster."""
     rows = conn.execute(
-        """SELECT c.kind, c.tmdb_id, c.title, c.year, c.imdb_score, c.rt_score, c.metacritic_score,
+        """SELECT c.kind, c.tmdb_id, c.title, c.year, c.imdb_score, c.rt_score, c.rt_audience_score,
+                  c.rt_checked_at, c.metacritic_score,
                   GROUP_CONCAT(a.service, ', ') AS services, t.poster_url
            FROM catalog c
            JOIN availability a ON a.kind = c.kind AND a.tmdb_id = c.tmdb_id
@@ -516,11 +553,14 @@ def watchlist_items(conn, viewer="me"):
     """My list, newest first, with where each title streams and whether it may leave."""
     rows = conn.execute(
         """SELECT w.kind, w.tmdb_id, t.title, t.year, t.poster_url,
+                  c.kind IS NOT NULL AS in_catalog, c.imdb_score, c.rt_score, c.rt_audience_score,
+                  c.rt_checked_at, c.metacritic_score,
                   (SELECT GROUP_CONCAT(a.service, ', ') FROM availability a
                    WHERE a.kind = w.kind AND a.tmdb_id = w.tmdb_id) AS services,
                   (SELECT MIN(d.leaving_date) FROM departures d
                    WHERE LOWER(d.title) = LOWER(t.title)) AS leaving_date
            FROM watchlist w JOIN titles t ON t.kind = w.kind AND t.tmdb_id = w.tmdb_id
+           LEFT JOIN catalog c ON c.kind = w.kind AND c.tmdb_id = w.tmdb_id
            WHERE w.viewer = ? ORDER BY w.added_at DESC""",
         (viewer,),
     )

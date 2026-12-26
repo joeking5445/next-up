@@ -24,5 +24,5 @@ Five phases. Each one ships as its own pull request and includes one small chang
 ## Open questions
 
 - Does OMDb have Rotten Tomatoes scores for enough TV series? Breaking Bad has one (96%). The phase 3 sync report shows how many titles on each service have one.
-- Is the Rotten Tomatoes audience score worth a paid source?
+- Is the Rotten Tomatoes audience score worth a paid source? Answered: MDBList has it on a free plan.
 - Watchmode's free plan: 2,500 requests a month, and only the next 10 departures for "may leave soon" (paid plans get the full calendar).

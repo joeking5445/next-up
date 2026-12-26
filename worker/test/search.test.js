@@ -63,7 +63,7 @@ test("surprises come only from taste ranks 50 to 150, loved by critics, never ra
   for (const s of result.surprises) {
     const rank = Number(s.title.slice(1));
     assert.ok(rank >= 50 && rank <= 150, `${s.title} is rank ${rank}`);
-    assert.match(s.scores, /RT 95%/);
+    assert.match(s.scores, /RT critics 95%/);
     assert.notEqual(s.title, "T52", "already rated");
   }
 });

@@ -62,7 +62,14 @@ class WordsTest(unittest.TestCase):
         self.assertEqual(reason([]), "Highly rated on your services")
 
     def test_score_label(self):
-        self.assertEqual(score_label(catalog_title(1, rt=94, imdb=85)), "RT 94%, IMDb 8.5")
+        self.assertEqual(score_label(catalog_title(1, rt=94, imdb=85)),
+                         "RT critics 94%, RT audience: not checked yet, IMDb 8.5")
+
+    def test_score_label_always_has_both_rt_scores(self):
+        title = {**catalog_title(1, rt=63), "rt_audience_score": 78, "rt_checked_at": "2026-12-26"}
+        self.assertEqual(score_label(title), "RT critics 63%, RT audience 78%")
+        title.update(rt_score=None, rt_audience_score=None, imdb_score=77)
+        self.assertEqual(score_label(title), "RT critics: no score, RT audience: no score, IMDb 7.7")
 
 
 class RankTest(unittest.TestCase):

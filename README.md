@@ -130,6 +130,16 @@ Every pick has three buttons:
 - **Not my genre** is the first choice under Not for me. Tap the genres that are wrong for you. Titles in those genres rank at **half their score** from the next morning. They're not banned, so a great one can still get through. Undo a genre in **Build my taste**.
 - Details come from TMDB. The nightly job looks each title up once and saves it.
 
+## Both Rotten Tomatoes scores
+
+Every title shows two Rotten Tomatoes scores: **RT critics** (the Tomatometer) and **RT audience** (the Popcornmeter). If one doesn't exist, the line says "no score." If the app hasn't looked yet, it says "not checked yet." It never guesses.
+
+OMDb only has the critic score, so both come from [MDBList](https://mdblist.com/), which also fills in critic scores OMDb is missing. The audience score is for you to read. It doesn't change the ranking.
+
+**Set it up:** make a free MDBList account, copy the API key from its Preferences page, and save it as a GitHub Actions secret named `MDBLIST_API_KEY`. Then run **Nightly**. Your current picks are looked up first. The free plan allows 1,000 lookups a day and each run uses up to 800, so the whole catalog takes about two nights.
+
+**Your change for this phase:** `RT_RECHECK_DAYS` in `next_up/config.py` sets how often scores are checked again.
+
 ## Quick filters (phase 5c)
 
 Under All, Shows and Movies is a row of chips: **Anything**, **Documentary**, **Sports**, **Music** and **Feel-good**. Each chip shows the best picks of that kind, ranked the same way as always.
@@ -215,7 +225,8 @@ A new rating hides that title right away; the order of picks is recalculated ove
 | Data jobs and scoring | Python (standard library) | Easy to read, and the main language for data and AI work |
 | Availability, new and leaving | Watchmode API | Covers new releases, leaving dates and daily change feeds |
 | Taste data and posters | TMDB API | Genres, keywords, similar titles |
-| Scores | OMDb API | Rotten Tomatoes, IMDb and Metacritic in one call |
+| Scores | OMDb API | Rotten Tomatoes critics, IMDb and Metacritic in one call |
+| Both Rotten Tomatoes scores | MDBList API | Has the audience score, which OMDb doesn't |
 | Local database | SQLite (built into Python) | Same engine as Cloudflare D1, so the data moves over as is |
 | Website and database | Cloudflare Workers (JavaScript) and D1 | Free tier, works on laptop and phone, ranking stays in Python |
 | Automation and tests | GitHub Actions | Tests on every push, and the nightly job that updates the online app |
@@ -243,4 +254,4 @@ I'm a product leader learning to build. An AI coding agent (Claude) writes most 
 
 ## Data credits
 
-Titles and posters from [TMDB](https://www.themoviedb.org/). Score data from [OMDb](https://www.omdbapi.com/). Streaming data from [Watchmode](https://api.watchmode.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+Titles and posters from [TMDB](https://www.themoviedb.org/). Score data from [OMDb](https://www.omdbapi.com/) and [MDBList](https://mdblist.com/). Streaming data from [Watchmode](https://api.watchmode.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.
