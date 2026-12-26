@@ -107,3 +107,15 @@ test("tool mistakes come back as readable results, not crashes", async () => {
     params: { name: "get_tonights_picks", arguments: { limit: 99 } } });
   assert.equal(limit.body.result.isError, true);
 });
+
+test("both Rotten Tomatoes scores reach Claude, from search and My list", async () => {
+  const db = seeded();
+  db.sqlite.exec(`
+    UPDATE catalog SET rt_audience_score = 84, rt_checked_at = 'x' WHERE tmdb_id = 3;
+    UPDATE catalog SET rt_score = NULL, rt_checked_at = 'x' WHERE tmdb_id = 1;`);
+  await runTool("save_to_my_list", { kind: "tv", tmdb_id: 3 }, db);
+  const { my_list: [saved] } = await runTool("get_my_list", {}, db);
+  assert.equal(saved.scores, "RT critics 97%, RT audience 84%, IMDb 8.2");
+  const { results: [found] } = await runTool("search_catalog", { query: "nfl" }, db);
+  assert.equal(found.scores, "RT critics: no score, RT audience: no score, IMDb 8.2");
+});

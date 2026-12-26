@@ -10,6 +10,9 @@ const GRID_SHOWN = 24;
 // The detail columns the page shows, from the nightly job's TMDB lookups.
 const DETAILS = "td.overview, td.genres, td.trailer_key, td.imdb_id, td.length";
 
+// The columns scoreText() needs, from the catalog table as "c".
+export const SCORES = "c.rt_score, c.rt_audience_score, c.rt_checked_at, c.imdb_score, c.metacritic_score";
+
 export async function filters(db) {
   const { results } = await db.prepare("SELECT key, label FROM quick_filters ORDER BY position").all();
   return { filters: results };
@@ -80,21 +83,32 @@ export function saveTitle(db, item) {
 
 export async function watchlist(db) {
   const { results } = await db.prepare(
-    `SELECT w.kind, w.tmdb_id, t.title, t.year, t.poster_url, ${DETAILS},
+    `SELECT w.kind, w.tmdb_id, t.title, t.year, t.poster_url, ${DETAILS}, ${SCORES}, c.kind IS NOT NULL AS in_catalog,
             (SELECT GROUP_CONCAT(a.service, ', ') FROM availability a
              WHERE a.kind = w.kind AND a.tmdb_id = w.tmdb_id) AS services,
             (SELECT MIN(d.leaving_date) FROM departures d WHERE LOWER(d.title) = LOWER(t.title)) AS leaving_date
      FROM watchlist w JOIN titles t ON t.kind = w.kind AND t.tmdb_id = w.tmdb_id
      LEFT JOIN title_details td ON td.kind = w.kind AND td.tmdb_id = w.tmdb_id
+     LEFT JOIN catalog c ON c.kind = w.kind AND c.tmdb_id = w.tmdb_id
      WHERE w.viewer = ? ORDER BY w.added_at DESC`,
   ).bind(VIEWER).all();
-  return { items: results.map(withLinks) };
+  // A title that was never in the catalog has never had its scores looked up.
+  return { items: results.map((row) => withLinks({ ...row, scores: row.in_catalog ? scoreText(row) : null })) };
 }
 
-// Scores as one line of text, such as "RT 99%, IMDb 8.0, Metacritic 91".
+// One Rotten Tomatoes score, or a plain note that there isn't one.
+function rtText(name, value, checked) {
+  if (value != null) return `${name} ${value}%`;
+  return checked ? `${name}: no score` : `${name}: not checked yet`;
+}
+
+// Scores as one line of text, such as "RT critics 99%, RT audience 95%, IMDb 8.0".
+// Both Rotten Tomatoes scores always appear. Same as score_label() in next_up/picks.py.
 export function scoreText(row) {
-  const parts = [];
-  if (row.rt_score != null) parts.push(`RT ${row.rt_score}%`);
+  const parts = [
+    rtText("RT critics", row.rt_score, row.rt_checked_at),
+    rtText("RT audience", row.rt_audience_score, row.rt_checked_at),
+  ];
   if (row.imdb_score != null) parts.push(`IMDb ${(row.imdb_score / 10).toFixed(1)}`);
   if (row.metacritic_score != null) parts.push(`Metacritic ${row.metacritic_score}`);
   return parts.join(", ");
@@ -106,7 +120,7 @@ export async function titleCards(db, keys) {
   const cards = [];
   for (const { kind, tmdb_id } of keys) {
     const row = await db.prepare(
-      `SELECT c.kind, c.tmdb_id, c.title, c.year, c.rt_score, c.imdb_score, c.metacritic_score, ${DETAILS},
+      `SELECT c.kind, c.tmdb_id, c.title, c.year, ${SCORES}, ${DETAILS},
               COALESCE((SELECT t.poster_url FROM titles t WHERE t.kind = c.kind AND t.tmdb_id = c.tmdb_id),
                        (SELECT p.poster_url FROM picks p WHERE p.kind = c.kind AND p.tmdb_id = c.tmdb_id LIMIT 1),
                        (SELECT g.poster_url FROM grid_queue g WHERE g.kind = c.kind AND g.tmdb_id = c.tmdb_id LIMIT 1)) AS poster_url,
@@ -126,7 +140,7 @@ export const SURPRISE_RANKS = [50, 150];
 export async function surprises(db, kind, limit) {
   const { results } = await db.prepare(
     `SELECT p.kind, p.tmdb_id, p.title, p.year, p.poster_url, p.services, p.reason, p.position + 1 AS taste_rank,
-            c.rt_score, c.imdb_score, c.metacritic_score, ${DETAILS}
+            ${SCORES}, ${DETAILS}
      FROM picks p
      JOIN catalog c ON c.kind = p.kind AND c.tmdb_id = p.tmdb_id
      LEFT JOIN title_details td ON td.kind = p.kind AND td.tmdb_id = p.tmdb_id

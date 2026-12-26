@@ -100,11 +100,21 @@ def join_names(names):
     return " and ".join(names)
 
 
+def rt_label(name, value, checked):
+    """One Rotten Tomatoes score, or a plain note that there isn't one."""
+    if value is not None:
+        return f"{name} {value}%"
+    return f"{name}: no score" if checked else f"{name}: not checked yet"
+
+
 def score_label(title):
-    """The scores this title has, in the form people know them."""
-    parts = []
-    if title.get("rt_score") is not None:
-        parts.append(f"RT {title['rt_score']}%")
+    """The scores as one line. Both Rotten Tomatoes scores always appear.
+
+    Same as scoreText() in worker/src/data.js.
+    """
+    checked = title.get("rt_checked_at")
+    parts = [rt_label("RT critics", title.get("rt_score"), checked),
+             rt_label("RT audience", title.get("rt_audience_score"), checked)]
     if title.get("imdb_score") is not None:
         parts.append(f"IMDb {title['imdb_score'] / 10:.1f}")
     if title.get("metacritic_score") is not None:

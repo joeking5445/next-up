@@ -88,6 +88,7 @@ Set the password, then open the app on my phone and check that both tabs work. A
 | `CLOUDFLARE_API_TOKEN` | A token allowed to edit D1 (and Workers, for 4b-2) |
 | `D1_DATABASE_ID` | The id of the `next-up` D1 database |
 | `OMDB_API_KEY`, `TMDB_API_KEY`, `WATCHMODE_API_KEY` | The same keys as in Codespaces |
+| `MDBLIST_API_KEY` | A free key from MDBList, for both Rotten Tomatoes scores. Optional: without it, audience scores say "not checked yet" |
 | `APP_PASSWORD` | The password for the website. The deploy workflow passes it to Cloudflare |
 
 The deploy workflow also reads `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `D1_DATABASE_ID`. Until `CLOUDFLARE_API_TOKEN` exists, both workflows finish quietly without doing anything.

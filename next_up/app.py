@@ -20,7 +20,7 @@ from next_up import db
 from next_up.candidates import build_grid
 from next_up.config import QUICK_FILTERS
 from next_up.filters import chips
-from next_up.picks import add_details, build_picks
+from next_up.picks import add_details, build_picks, score_label
 from next_up.tmdb import TmdbClient
 
 STATIC = Path(__file__).parent / "static"
@@ -114,6 +114,9 @@ class Handler(BaseHTTPRequestHandler):
                 items = add_details(self.conn, self.client, db.watchlist_items(self.conn, VIEWER))
             except OSError:
                 items = db.watchlist_items(self.conn, VIEWER)
+            for item in items:
+                # A title that was never in the catalog has never had its scores looked up.
+                item["scores"] = score_label(item) if item["in_catalog"] else None
             return self.send(200, {"items": items})
         if self.path == "/api/grid":
             try:

@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS catalog (
     rt_score INTEGER,
     metacritic_score INTEGER,
     scores_checked_at TEXT,
+    rt_audience_score INTEGER,
+    rt_checked_at TEXT,
     PRIMARY KEY (kind, tmdb_id)
 );
 CREATE TABLE IF NOT EXISTS availability (
