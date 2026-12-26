@@ -199,6 +199,7 @@ export async function runTool(name, args, db) {
 // Up to six words; every word must appear somewhere in the title, genres,
 // keywords or description. Filters narrow by service, year and movie length.
 // Best scored first.
+// Titles already saved to My list are left out, the same as in tonight's picks.
 function yearOf(args, key) {
   if (args[key] === undefined || args[key] === null) return null;
   const year = Number(args[key]);
@@ -233,10 +234,11 @@ async function search(db, args, kind, limit) {
        AND (? IS NULL OR CAST(c.year AS INTEGER) >= ?)
        AND (? IS NULL OR CAST(c.year AS INTEGER) <= ?)
        AND (? IS NULL OR c.kind = 'movie')
+       AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.viewer = ? AND w.kind = c.kind AND w.tmdb_id = c.tmdb_id)
        ${words.map(() => `AND ${match}`).join(" ")}
      ORDER BY COALESCE(c.rt_score, c.imdb_score, c.metacritic_score, 0) DESC
      LIMIT ?`,
-  ).bind(VIEWER, service, service, kind, kind, yearMin, yearMin, yearMax, yearMax, maxMinutes, ...params, fetchLimit).all();
+  ).bind(VIEWER, service, service, kind, kind, yearMin, yearMin, yearMax, yearMax, maxMinutes, VIEWER, ...params, fetchLimit).all();
   const fits = maxMinutes === null ? results
     : results.filter((row) => minutesOf(row.length) !== null && minutesOf(row.length) <= maxMinutes);
   return fits.slice(0, limit).map((row) => forClaude({ ...row, scores: scoreText(row) }));
