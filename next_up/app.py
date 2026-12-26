@@ -65,12 +65,23 @@ def parse_dismissal(body):
     data = json.loads(body or "{}")
     if data.get("reason") not in db.DISMISS_REASONS:
         raise ValueError(f"Unknown reason: {data.get('reason')}")
-    genres = data.get("genres") or []
-    if not isinstance(genres, list) or not all(isinstance(g, str) and 0 < len(g) <= 40 for g in genres) or len(genres) > 10:
-        raise ValueError("Genres must be a short list of names")
+    genres = check_genres(data.get("genres"))
     if data["reason"] == "not_my_genre" and not genres:
         raise ValueError("Pick at least one genre")
     return parse_title(data), data["reason"], genres
+
+
+def parse_undo(body):
+    """The title to bring back, and the genres its dismissal added."""
+    data = json.loads(body or "{}")
+    return parse_title(data), check_genres(data.get("genres"))
+
+
+def check_genres(genres):
+    genres = genres or []
+    if not isinstance(genres, list) or not all(isinstance(g, str) and 0 < len(g) <= 40 for g in genres) or len(genres) > 10:
+        raise ValueError("Genres must be a short list of names")
+    return genres
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -139,8 +150,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"saved": len(items)})
             if self.path == "/api/dismiss":
                 title, reason, genres = parse_dismissal(body)
-                db.dismiss(self.conn, title, reason, VIEWER, genres)
-                return self.send(200, {"dismissed": True})
+                new_genres = db.dismiss(self.conn, title, reason, VIEWER, genres)
+                return self.send(200, {"dismissed": True, "new_genres": new_genres})
+            if self.path == "/api/dismiss/undo":
+                title, genres = parse_undo(body)
+                db.undo_dismissal(self.conn, title["kind"], title["tmdb_id"], VIEWER, genres)
+                return self.send(200, {"undone": True})
             if self.path == "/api/genres/remove":
                 genre = json.loads(body or "{}").get("genre")
                 if not isinstance(genre, str) or not genre:

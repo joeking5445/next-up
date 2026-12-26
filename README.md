@@ -128,6 +128,7 @@ Every pick has three buttons:
 
 - **Each pick shows its genres and a short description**, with an inline **more** link. Tapping **more**, the poster or the name opens a details sheet: the full description, length, scores, a **Watch trailer** button and an **IMDb page** link.
 - **Not my genre** is the first choice under Not for me. Tap the genres that are wrong for you. Titles in those genres rank at **half their score** from the next morning. They're not banned, so a great one can still get through. Undo a genre in **Build my taste**.
+- **Tapped it by accident?** Every step under Not for me has a **Back** button that saves nothing. After you've dismissed a pick, **Undo** on the same card brings it back and takes back the genres you just turned down. Genres you'd turned down earlier stay that way.
 - Details come from TMDB. The nightly job looks each title up once and saves it.
 
 ## Quick filters (phase 5c)

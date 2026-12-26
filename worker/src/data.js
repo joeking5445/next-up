@@ -140,3 +140,31 @@ export async function surprises(db, kind, limit) {
   ).bind(VIEWER, SURPRISE_RANKS[0] - 1, SURPRISE_RANKS[1] - 1, kind, limit).all();
   return results.map((row) => withLinks({ ...row, scores: scoreText(row) }));
 }
+
+// Hide a title, and turn down its genres if any were picked. Returns only the
+// genres that weren't turned down already, so Undo knows which to take back.
+export async function dismissTitle(db, item) {
+  const { results } = await db.prepare("SELECT genre FROM genre_dislikes WHERE viewer = ?").bind(VIEWER).all();
+  const already = new Set(results.map((row) => row.genre));
+  const now = new Date().toISOString();
+  await db.batch([
+    saveTitle(db, item),
+    db.prepare(
+      "INSERT OR REPLACE INTO dismissals (viewer, kind, tmdb_id, reason, hidden_until, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    ).bind(VIEWER, item.kind, item.tmdb_id, item.reason, item.hidden_until, now),
+    ...item.genres.map((genre) => db.prepare(
+      "INSERT OR IGNORE INTO genre_dislikes (viewer, genre, created_at) VALUES (?, ?, ?)",
+    ).bind(VIEWER, genre, now)),
+  ]);
+  return item.genres.filter((genre) => !already.has(genre));
+}
+
+// Same as undo_dismissal() in next_up/db.py.
+export async function undoDismissal(db, item) {
+  await db.batch([
+    db.prepare("DELETE FROM dismissals WHERE viewer = ? AND kind = ? AND tmdb_id = ?")
+      .bind(VIEWER, item.kind, item.tmdb_id),
+    ...item.genres.map((genre) => db.prepare("DELETE FROM genre_dislikes WHERE viewer = ? AND genre = ?")
+      .bind(VIEWER, genre)),
+  ]);
+}

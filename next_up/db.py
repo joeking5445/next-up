@@ -469,11 +469,16 @@ DISMISS_REASONS = {"not_interested": None, "not_tonight": 7, "not_my_genre": Non
 
 
 def dismiss(conn, title, reason, viewer="me", genres=()):
-    """Hide a pick. "Not my genre" also turns down the genres you picked."""
+    """Hide a pick. "Not my genre" also turns down the genres you picked.
+
+    Returns only the genres that weren't turned down already, so Undo knows
+    which ones to take back.
+    """
     if reason not in DISMISS_REASONS:
         raise ValueError(f"Unknown reason: {reason}")
     if reason == "not_my_genre" and not genres:
         raise ValueError("Pick at least one genre")
+    already = disliked_genres(conn, viewer)
     for genre in genres:
         conn.execute("INSERT OR IGNORE INTO genre_dislikes (viewer, genre, created_at) VALUES (?, ?, ?)",
                      (viewer, genre, now()))
@@ -484,6 +489,14 @@ def dismiss(conn, title, reason, viewer="me", genres=()):
         "INSERT OR REPLACE INTO dismissals (viewer, kind, tmdb_id, reason, hidden_until, created_at) VALUES (?, ?, ?, ?, ?, ?)",
         (viewer, title["kind"], title["tmdb_id"], reason, until, now()),
     )
+    conn.commit()
+    return [genre for genre in genres if genre not in already]
+
+
+def undo_dismissal(conn, kind, tmdb_id, viewer="me", genres=()):
+    """Bring a title back, and take back the genres that dismissal added."""
+    conn.execute("DELETE FROM dismissals WHERE viewer = ? AND kind = ? AND tmdb_id = ?", (viewer, kind, tmdb_id))
+    conn.executemany("DELETE FROM genre_dislikes WHERE viewer = ? AND genre = ?", [(viewer, g) for g in genres])
     conn.commit()
 
 
