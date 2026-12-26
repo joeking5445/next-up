@@ -166,6 +166,34 @@
     card.replaceChildren(el("p", { class: "muted" }, message));
   }
 
+  // JOE'S CHANGE: this is the wording on the button that backs out of
+  // "Not for me" without saving. Try "Never mind" or "Go back".
+  const BACK_LABEL = "Back";
+  function backButton(goBack) {
+    const button = el("button", { class: "ghost", type: "button", style: "justify-self:start" }, BACK_LABEL);
+    button.onclick = () => { errorBox.textContent = ""; goBack(); };
+    return button;
+  }
+
+  // After a dismissal: the short note, plus Undo, which brings the card back.
+  function settleWithUndo(card, message, pick, number, newGenres) {
+    settle(card, message);
+    const undo = el("button", { class: "ghost", type: "button" }, "Undo");
+    undo.onclick = async () => {
+      undo.disabled = true;
+      try {
+        await post("/api/dismiss/undo", { ...cleanTitle(pick), genres: newGenres });
+      } catch (error) {
+        errorBox.textContent = error.message;
+        undo.disabled = false;
+        return;
+      }
+      errorBox.textContent = "";
+      card.replaceWith(pickCard(pick, number));
+    };
+    card.append(undo);
+  }
+
   // Genre tags, from TMDB, if the title has them yet.
   function genreTags(title) {
     const tags = el("div", { class: "tags" });
@@ -384,11 +412,15 @@
         button.append(el("small", {}, hint));
         button.onclick = async () => {
           if (reason === "not_my_genre") {
-            reasons.replaceWith(genrePicker(pick, card));
+            const picker = genrePicker(pick, card, number);
+            picker.append(backButton(() => picker.replaceWith(reasons)));
+            reasons.replaceWith(picker);
             return;
           }
           if (reason === "watched") {
-            reasons.replaceWith(ratingRow(pick, l => settle(card, `Rated ${pick.title}: ${l}. Your next picks will learn from it.`)));
+            const rates = ratingRow(pick, l => settle(card, `Rated ${pick.title}: ${l}. Your next picks will learn from it.`));
+            rates.append(backButton(() => rates.replaceWith(reasons)));
+            reasons.replaceWith(rates);
             return;
           }
           try {
@@ -397,10 +429,11 @@
             errorBox.textContent = error.message;
             return;
           }
-          settle(card, reason === "not_tonight" ? `Hid ${pick.title} for a week.` : `Removed ${pick.title}. It won't come back.`);
+          settleWithUndo(card, reason === "not_tonight" ? `Hid ${pick.title} for a week.` : `Removed ${pick.title}. It won't come back.`, pick, number, []);
         };
         reasons.append(button);
       });
+      reasons.append(backButton(() => reasons.replaceWith(actions)));
       actions.replaceWith(reasons);
     };
     actions.append(save, watched, nope);
@@ -410,7 +443,7 @@
   }
 
   // "Not my genre": tap the genres that are wrong, then Done.
-  function genrePicker(pick, card) {
+  function genrePicker(pick, card, number) {
     const box = el("div", { class: "reasons" });
     const chosen = new Set();
     const row = el("div", { class: "rates" });
@@ -431,13 +464,18 @@
         hint.textContent = "Pick at least one genre.";
         return;
       }
+      let saved;
+      // A second tap would report no new genres, and Undo would miss them.
+      done.disabled = true;
       try {
-        await post("/api/dismiss", { ...cleanTitle(pick), reason: "not_my_genre", genres: [...chosen] });
+        saved = await post("/api/dismiss", { ...cleanTitle(pick), reason: "not_my_genre", genres: [...chosen] });
       } catch (error) {
         errorBox.textContent = error.message;
+        done.disabled = false;
         return;
       }
-      settle(card, `Removed ${pick.title}. ${[...chosen].join(" and ")} will rank lower from tomorrow.`);
+      settleWithUndo(card, `Removed ${pick.title}. ${[...chosen].join(" and ")} will rank lower from tomorrow.`,
+        pick, number, saved.new_genres);
     };
     box.append(el("p", { class: "muted", style: "margin:4px 0 0" }, "Which genre is wrong for you?"), row, hint, done);
     return box;
