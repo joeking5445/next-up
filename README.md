@@ -132,11 +132,11 @@ Every pick has three buttons:
 
 ## Both Rotten Tomatoes scores
 
-Every title shows two Rotten Tomatoes scores: **RT critics** (the Tomatometer) and **RT audience** (the Popcornmeter). If one doesn't exist, the line says "no score." If the app hasn't looked yet, it says "not checked yet." It never guesses.
+Every card, for movies and shows, has two Rotten Tomatoes scores: **RT critics** (the Tomatometer) and **RT audience** (the Popcornmeter). If one doesn't exist, the line says "no score." If the app hasn't looked yet, it says "not checked yet." It never guesses. IMDb and Metacritic are one tap away, in the details sheet.
 
 OMDb only has the critic score, so both come from [MDBList](https://mdblist.com/), which also fills in critic scores OMDb is missing. The audience score is for you to read. It doesn't change the ranking.
 
-**Set it up:** make a free MDBList account, copy the API key from its Preferences page, and save it as a GitHub Actions secret named `MDBLIST_API_KEY`. Then run **Nightly**. Your current picks are looked up first. The free plan allows 1,000 lookups a day and each run uses up to 800, so the whole catalog takes about two nights.
+**Set it up:** make a free MDBList account, copy the API key from its Preferences page, and save it as a GitHub Actions secret named `MDBLIST_API_KEY`. Then run **Nightly**. Your current picks and My list are looked up first. The free plan allows 1,000 lookups a day and each run uses up to 800, so the whole catalog takes about two nights.
 
 **Your change for this phase:** `RT_RECHECK_DAYS` in `next_up/config.py` sets how often scores are checked again.
 

@@ -21,8 +21,9 @@ export async function filters(db) {
 export async function picks(db, kind, filter, limit = PICKS_SHOWN) {
   const query = pickQuery(kind, filter);
   const { results } = await db.prepare(
-    `SELECT p.kind, p.tmdb_id, p.title, p.year, p.poster_url, p.services, p.reason, p.scores, ${DETAILS}
+    `SELECT p.kind, p.tmdb_id, p.title, p.year, p.poster_url, p.services, p.reason, ${SCORES}, ${DETAILS}
      FROM picks p
+     LEFT JOIN catalog c ON c.kind = p.kind AND c.tmdb_id = p.tmdb_id
      LEFT JOIN title_details td ON td.kind = p.kind AND td.tmdb_id = p.tmdb_id
      WHERE p.list = ?4 AND (?5 IS NULL OR p.kind = ?5)
        AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.viewer = ?1 AND r.kind = p.kind
@@ -39,7 +40,9 @@ export async function picks(db, kind, filter, limit = PICKS_SHOWN) {
         message: "No picks yet. They're prepared overnight. To make them now, run the Nightly workflow on GitHub." };
     }
   }
-  return { picks: results.map(withLinks) };
+  // Scores are read from the catalog, not the text saved with the pick, so a
+  // change to how they're worded shows up without waiting for a nightly run.
+  return { picks: results.map((row) => withLinks({ ...row, scores: scoreText(row), rt_scores: rtScores(row) })) };
 }
 
 export async function grid(db) {
@@ -93,7 +96,7 @@ export async function watchlist(db) {
      WHERE w.viewer = ? ORDER BY w.added_at DESC`,
   ).bind(VIEWER).all();
   // A title that was never in the catalog has never had its scores looked up.
-  return { items: results.map((row) => withLinks({ ...row, scores: row.in_catalog ? scoreText(row) : null })) };
+  return { items: results.map((row) => withLinks({ ...row, scores: row.in_catalog ? scoreText(row) : null, rt_scores: rtScores(row) })) };
 }
 
 // One Rotten Tomatoes score, or a plain note that there isn't one.
@@ -102,13 +105,20 @@ function rtText(name, value, checked) {
   return checked ? `${name}: no score` : `${name}: not checked yet`;
 }
 
-// Scores as one line of text, such as "RT critics 99%, RT audience 95%, IMDb 8.0".
-// Both Rotten Tomatoes scores always appear. Same as score_label() in next_up/picks.py.
-export function scoreText(row) {
-  const parts = [
+// Both Rotten Tomatoes scores, always. This is the line on the card.
+// Same as rt_scores() in next_up/picks.py.
+export function rtScores(row) {
+  return [
     rtText("RT critics", row.rt_score, row.rt_checked_at),
     rtText("RT audience", row.rt_audience_score, row.rt_checked_at),
-  ];
+  ].join(", ");
+}
+
+// Every score as one line, Rotten Tomatoes first, such as
+// "RT critics 99%, RT audience 95%, IMDb 8.0". This is in the details sheet.
+// Same as score_label() in next_up/picks.py.
+export function scoreText(row) {
+  const parts = [rtScores(row)];
   if (row.imdb_score != null) parts.push(`IMDb ${(row.imdb_score / 10).toFixed(1)}`);
   if (row.metacritic_score != null) parts.push(`Metacritic ${row.metacritic_score}`);
   return parts.join(", ");
@@ -128,7 +138,7 @@ export async function titleCards(db, keys) {
        FROM catalog c LEFT JOIN title_details td ON td.kind = c.kind AND td.tmdb_id = c.tmdb_id
        WHERE c.kind = ? AND c.tmdb_id = ?`,
     ).bind(kind, tmdb_id).first();
-    if (row) cards.push(withLinks({ ...row, scores: scoreText(row) }));
+    if (row) cards.push(withLinks({ ...row, scores: scoreText(row), rt_scores: rtScores(row) }));
   }
   return cards;
 }

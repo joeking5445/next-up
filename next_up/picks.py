@@ -107,14 +107,22 @@ def rt_label(name, value, checked):
     return f"{name}: no score" if checked else f"{name}: not checked yet"
 
 
+def rt_scores(title):
+    """Both Rotten Tomatoes scores, always. This is the line on the card.
+
+    Same as rtScores() in worker/src/data.js.
+    """
+    checked = title.get("rt_checked_at")
+    return ", ".join([rt_label("RT critics", title.get("rt_score"), checked),
+                      rt_label("RT audience", title.get("rt_audience_score"), checked)])
+
+
 def score_label(title):
-    """The scores as one line. Both Rotten Tomatoes scores always appear.
+    """Every score as one line, Rotten Tomatoes first. This is in the details sheet.
 
     Same as scoreText() in worker/src/data.js.
     """
-    checked = title.get("rt_checked_at")
-    parts = [rt_label("RT critics", title.get("rt_score"), checked),
-             rt_label("RT audience", title.get("rt_audience_score"), checked)]
+    parts = [rt_scores(title)]
     if title.get("imdb_score") is not None:
         parts.append(f"IMDb {title['imdb_score'] / 10:.1f}")
     if title.get("metacritic_score") is not None:
@@ -161,6 +169,7 @@ def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS
             "score": score,
             "reason": reason(because, profile_score, top),
             "scores": score_label(title),
+            "rt_scores": rt_scores(title),
         })
     picks.sort(key=lambda p: (-p["score"], -p["quality"], p["title"]))
     return picks[:count]

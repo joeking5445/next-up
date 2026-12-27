@@ -99,6 +99,11 @@ class LookUpTest(unittest.TestCase):
         self.run_with(lambda kind, n: asked.append(n) or {"critics": None, "audience": None}, limit=1)
         self.assertEqual(asked, [3])
 
+    def test_a_saved_title_is_checked_even_after_it_leaves_your_services(self):
+        db.add_to_watchlist(self.conn, show(2))
+        self.conn.execute("DELETE FROM availability")
+        self.assertEqual([t["tmdb_id"] for t in db.titles_needing_rt(self.conn, 9, 14)], [2])
+
     def test_one_failure_is_skipped_but_a_limit_stops(self):
         def lookup(kind, n):
             if n == 1:

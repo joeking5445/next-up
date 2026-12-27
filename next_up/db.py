@@ -363,16 +363,18 @@ def save_scores(conn, kind, tmdb_id, scores):
 def titles_needing_rt(conn, limit, recheck_days):
     """Titles whose Rotten Tomatoes scores were never checked, or not lately.
 
-    Never-checked titles go first, and among those, the ones in your picks,
-    because those are the ones you see.
+    Never-checked titles go first, and among those, the ones in your picks
+    and on My list, because those are the ones you see.
     """
     cutoff = (datetime.now(timezone.utc) - timedelta(days=recheck_days)).isoformat()
     rows = conn.execute(
         """SELECT c.kind, c.tmdb_id FROM catalog c
            WHERE (c.rt_checked_at IS NULL OR c.rt_checked_at < ?)
-             AND EXISTS (SELECT 1 FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id)
+             AND (EXISTS (SELECT 1 FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id)
+                  OR EXISTS (SELECT 1 FROM watchlist w WHERE w.kind = c.kind AND w.tmdb_id = c.tmdb_id))
            ORDER BY c.rt_checked_at IS NOT NULL,
-                    NOT EXISTS (SELECT 1 FROM picks p WHERE p.kind = c.kind AND p.tmdb_id = c.tmdb_id),
+                    NOT EXISTS (SELECT 1 FROM picks p WHERE p.kind = c.kind AND p.tmdb_id = c.tmdb_id)
+                    AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.kind = c.kind AND w.tmdb_id = c.tmdb_id),
                     c.rt_checked_at, c.tmdb_id
            LIMIT ?""",
         (cutoff, limit),
