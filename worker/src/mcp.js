@@ -8,7 +8,7 @@
 // The address includes a long secret code (the MCP_TOKEN secret), so only
 // someone with the exact address can use it. That's checked in index.js.
 
-import { PICKS_SHOWN, VIEWER, picks, profile, saveTitle, scoreText, surprises, watchlist } from "./data.js";
+import { PICKS_SHOWN, SCORES, VIEWER, picks, profile, saveTitle, scoreText, surprises, watchlist } from "./data.js";
 import { minutesOf } from "./logic.js";
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -17,6 +17,7 @@ const KINDS = ["tv", "movie"];
 
 const INSTRUCTIONS = `Next Up knows what's streaming on the user's services (HBO Max, Apple TV, Netflix, Peacock, Prime Video in the US), with scores, descriptions and the user's taste.
 For "what should I watch" questions, start with get_tonights_picks, which is already ranked for this user. For a specific mood, topic, service, era or length, also use search_catalog with its filters. For "surprise me", use get_surprises.
+When you mention a title's scores, always give both Rotten Tomatoes scores, critics and audience. If one is missing, say so and never guess it.
 Only recommend titles that a tool returned, and say which service each is on. Use save_to_my_list or rate_title only when the user asks.`;
 
 const TITLE_KEY = {
@@ -60,7 +61,7 @@ export const TOOLS = [
   {
     name: "get_surprises",
     title: "Surprise me",
-    description: "Titles just outside the user's usual taste: ranked 50 to 150 for taste, so related to what they like but not their usual picks, and loved by critics (RT 90% or higher, or IMDb 8.0 with no RT score). Use for 'surprise me' or 'something different'. Shuffled each time.",
+    description: "Titles just outside the user's usual taste: ranked 50 to 150 for taste, so related to what they like but not their usual picks, and loved by critics (RT critics 90% or higher, or IMDb 8.0 with no critic score). Use for 'surprise me' or 'something different'. Shuffled each time.",
     inputSchema: {
       type: "object",
       properties: {
@@ -222,7 +223,7 @@ async function search(db, args, kind, limit) {
   // which then has to fetch more rows to have enough left over.
   const fetchLimit = maxMinutes === null ? limit : 300;
   const { results } = await db.prepare(
-    `SELECT c.kind, c.tmdb_id, c.title, c.year, c.rt_score, c.imdb_score, c.metacritic_score,
+    `SELECT c.kind, c.tmdb_id, c.title, c.year, ${SCORES},
             td.genres, td.overview, td.length,
             (SELECT GROUP_CONCAT(a.service, ', ') FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id) AS services,
             (SELECT r.rating FROM ratings r WHERE r.viewer = ? AND r.kind = c.kind AND r.tmdb_id = c.tmdb_id) AS my_rating

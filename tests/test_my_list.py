@@ -75,6 +75,13 @@ class MyListTest(unittest.TestCase):
         [item] = db.watchlist_items(self.conn)
         self.assertEqual((item["services"], item["leaving_date"]), ("Netflix", "2026-12-31"))
 
+    def test_list_has_both_rotten_tomatoes_scores(self):
+        db.replace_service_titles(self.conn, "Netflix", [{**show(1), "watchmode_id": 1, "imdb_id": "tt1"}])
+        db.save_rt_scores(self.conn, "tv", 1, {"critics": 63, "audience": 78})
+        db.add_to_watchlist(self.conn, show(1))
+        [item] = db.watchlist_items(self.conn)
+        self.assertEqual((item["rt_score"], item["rt_audience_score"]), (63, 78))
+
 
 class PicksRespectChoicesTest(unittest.TestCase):
     def test_dismissed_and_saved_titles_are_not_picked(self):

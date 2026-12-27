@@ -7,6 +7,8 @@ What it does, in order:
 2. Saves what's new or coming soon on your services.
 3. Saves what may be leaving soon.
 4. Looks up scores on OMDb for titles that don't have them yet.
+5. Looks up both Rotten Tomatoes scores (critics and audience) on MDBList,
+   if MDBLIST_API_KEY is set.
 
 For now you run this yourself in the Codespace. In phase 4 the database
 moves to Cloudflare and the sync runs on its own every night.
@@ -17,13 +19,59 @@ import sys
 import urllib.error
 
 from next_up import db
-from next_up.config import MY_SERVICES, REGION, SCORE_LOOKUPS_PER_SYNC, TITLES_PER_SERVICE
+from next_up.config import (MY_SERVICES, REGION, RT_LOOKUPS_PER_SYNC, RT_RECHECK_DAYS, SCORE_LOOKUPS_PER_SYNC,
+                            TITLES_PER_SERVICE)
+from next_up.mdblist import MdblistClient, MdblistStopped, MdblistUnavailable
 from next_up.omdb import extract_scores, fetch_by_imdb_id, to_number
 from next_up.watchmode import WatchmodeClient, parse_leaving, parse_list_titles, parse_releases
 
 
+# After this many failed MDBList lookups in a row, assume it's down for tonight.
+MAX_FAILURES_IN_A_ROW = 5
+
+
 class OmdbLimitReached(Exception):
     pass
+
+
+def rt_lookup_from(env):
+    """The MDBList lookup, or None when there's no key yet."""
+    key = env.get("MDBLIST_API_KEY")
+    return MdblistClient(key).rt_scores if key else None
+
+
+def look_up_rt_scores(conn, lookup, limit=RT_LOOKUPS_PER_SYNC, recheck_days=RT_RECHECK_DAYS, log=print):
+    """Save both Rotten Tomatoes scores for titles due a check.
+
+    Trouble at MDBList is logged, never raised: the rest of the nightly job
+    is still worth finishing without it.
+    """
+    if lookup is None:
+        log("Skipping Rotten Tomatoes audience scores: MDBLIST_API_KEY isn't set.")
+        return 0
+    due = db.titles_needing_rt(conn, limit, recheck_days)
+    log(f"Looking up both Rotten Tomatoes scores for {len(due)} titles...")
+    checked = failures = 0
+    found = {"critics": 0, "audience": 0}
+    for title in due:
+        try:
+            scores = lookup(title["kind"], title["tmdb_id"])
+        except MdblistStopped as stop:
+            log(f"  {stop}")
+            break
+        except MdblistUnavailable as problem:
+            failures += 1
+            if failures == MAX_FAILURES_IN_A_ROW:
+                log(f"  MDBList isn't answering ({problem}). The rest wait for the next sync.")
+                break
+            continue
+        failures = 0
+        db.save_rt_scores(conn, title["kind"], title["tmdb_id"], scores)
+        checked += 1
+        for name in found:
+            found[name] += scores[name] is not None
+    log(f"  {checked} checked: {found['critics']} have a critic score, {found['audience']} an audience score")
+    return checked
 
 
 def omdb_scores(imdb_id, api_key):
@@ -37,8 +85,9 @@ def omdb_scores(imdb_id, api_key):
 
 
 def run_sync(conn, watchmode, score_lookup, services=MY_SERVICES, region=REGION,
-             titles_per_service=TITLES_PER_SERVICE, max_lookups=SCORE_LOOKUPS_PER_SYNC, log=print):
-    """Do the four steps. The internet clients are passed in so tests can use fakes."""
+             titles_per_service=TITLES_PER_SERVICE, max_lookups=SCORE_LOOKUPS_PER_SYNC, log=print,
+             rt_lookup=None):
+    """Do the five steps. The internet clients are passed in so tests can use fakes."""
     service_names = {service_id: name for name, service_id in services.items()}
 
     log("Checking your services...")
@@ -68,6 +117,8 @@ def run_sync(conn, watchmode, score_lookup, services=MY_SERVICES, region=REGION,
         if looked_up % 50 == 0:
             log(f"  {looked_up} of {len(needing)} done")
 
+    look_up_rt_scores(conn, rt_lookup, log=log)
+
     db.record_sync(conn, watchmode.requests_made, looked_up)
     return {"arrivals": arrivals, "departures": departures, "scored": looked_up,
             "watchmode_requests": watchmode.requests_made}
@@ -76,7 +127,7 @@ def run_sync(conn, watchmode, score_lookup, services=MY_SERVICES, region=REGION,
 def print_report(conn, result):
     print("\nYour services")
     for row in db.catalog_summary(conn):
-        line = f"  {row['service']}: {row['titles']} titles, {row['with_rt']} with a Rotten Tomatoes score"
+        line = f"  {row['service']}: {row['titles']} titles, {row['with_rt']} with a critic score, {row['with_audience']} with an audience score"
         if row["checked"] < row["titles"]:
             line += f" ({row['checked']} of {row['titles']} checked so far)"
         print(line)
@@ -109,7 +160,8 @@ def main():
         return 1
     conn = db.connect(os.environ.get("NEXT_UP_DB", db.DEFAULT_PATH))
     try:
-        result = run_sync(conn, WatchmodeClient(watchmode_key), lambda imdb_id: omdb_scores(imdb_id, omdb_key))
+        result = run_sync(conn, WatchmodeClient(watchmode_key), lambda imdb_id: omdb_scores(imdb_id, omdb_key),
+                          rt_lookup=rt_lookup_from(os.environ))
     except urllib.error.HTTPError as error:
         service = "Watchmode" if "watchmode" in error.url else "OMDb"
         if error.code == 401:

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from next_up import db
 from next_up.picks import (build_picks, final_score, is_fresh, quality, rank, reason, refresh_links,
-                           score_label, taste_match)
+                           rt_scores, score_label, taste_match)
 from tests.fakes import FakeTmdb, show
 
 WEIGHTS = {"rotten_tomatoes": 50, "imdb": 30, "metacritic": 20}
@@ -62,7 +62,16 @@ class WordsTest(unittest.TestCase):
         self.assertEqual(reason([]), "Highly rated on your services")
 
     def test_score_label(self):
-        self.assertEqual(score_label(catalog_title(1, rt=94, imdb=85)), "RT 94%, IMDb 8.5")
+        self.assertEqual(score_label(catalog_title(1, rt=94, imdb=85)),
+                         "RT critics 94%, RT audience: not checked yet, IMDb 8.5")
+
+    def test_score_label_always_has_both_rt_scores(self):
+        title = {**catalog_title(1, rt=63), "rt_audience_score": 78, "rt_checked_at": "2026-12-26"}
+        self.assertEqual(score_label(title), "RT critics 63%, RT audience 78%")
+        title["imdb_score"] = 73
+        self.assertEqual(rt_scores(title), "RT critics 63%, RT audience 78%")  # the card leaves IMDb out
+        title.update(rt_score=None, rt_audience_score=None, imdb_score=77)
+        self.assertEqual(score_label(title), "RT critics: no score, RT audience: no score, IMDb 7.7")
 
 
 class RankTest(unittest.TestCase):

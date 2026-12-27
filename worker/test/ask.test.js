@@ -51,7 +51,7 @@ test("runs the tools Claude asks for, then shows only titles a tool returned", a
   const card = result.titles[0];
   assert.equal(card.services, "Hulu");
   assert.equal(card.poster_url, "https://image.tmdb.org/p.jpg");
-  assert.equal(card.scores, "RT 99%, IMDb 8.0");
+  assert.equal(card.scores, "RT critics 99%, RT audience: not checked yet, IMDb 8.0");
   assert.equal(card.imdb_url, "https://www.imdb.com/title/tt11422728/");
   assert.equal(card.reason, "A concert film, like the music docs you loved");
   assert.deepEqual(result.usage, { input_tokens: 2000, output_tokens: 200 });

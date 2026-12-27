@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handleMcp, runTool, TOOLS } from "../src/mcp.js";
+import { picks, watchlist } from "../src/data.js";
 import { fakeD1 } from "./d1.js";
 
 function seeded() {
@@ -106,4 +107,28 @@ test("tool mistakes come back as readable results, not crashes", async () => {
   const limit = await call(db, { jsonrpc: "2.0", id: 3, method: "tools/call",
     params: { name: "get_tonights_picks", arguments: { limit: 99 } } });
   assert.equal(limit.body.result.isError, true);
+});
+
+test("both Rotten Tomatoes scores reach Claude, from search and My list", async () => {
+  const db = seeded();
+  db.sqlite.exec(`
+    UPDATE catalog SET rt_audience_score = 84, rt_checked_at = 'x' WHERE tmdb_id = 3;
+    UPDATE catalog SET rt_score = NULL, rt_checked_at = 'x' WHERE tmdb_id = 1;`);
+  await runTool("save_to_my_list", { kind: "tv", tmdb_id: 3 }, db);
+  const { my_list: [saved] } = await runTool("get_my_list", {}, db);
+  assert.equal(saved.scores, "RT critics 97%, RT audience 84%, IMDb 8.2");
+  const { results: [found] } = await runTool("search_catalog", { query: "nfl" }, db);
+  assert.equal(found.scores, "RT critics: no score, RT audience: no score, IMDb 8.2");
+});
+
+test("cards for shows and movies carry only Rotten Tomatoes, and the full line has the rest", async () => {
+  const db = seeded();
+  db.sqlite.exec("UPDATE catalog SET rt_audience_score = 84, rt_checked_at = 'x' WHERE tmdb_id = 3");
+  const [first] = (await picks(db, null, null)).picks;
+  assert.equal(first.rt_scores, "RT critics 97%, RT audience 84%");
+  assert.equal(first.scores, "RT critics 97%, RT audience 84%, IMDb 8.2");
+  const [movie] = (await picks(db, null, "music")).picks;
+  assert.equal(movie.rt_scores, "RT critics 99%, RT audience: not checked yet");
+  await runTool("save_to_my_list", { kind: "tv", tmdb_id: 3 }, db);
+  assert.equal((await watchlist(db)).items[0].rt_scores, "RT critics 97%, RT audience 84%");
 });
