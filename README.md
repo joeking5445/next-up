@@ -163,6 +163,21 @@ The taste boost is now the stronger of two signals: the TMDB "people who liked t
 
 **Your change for this phase:** read the taste test, then set `TASTE_STRENGTH` in `next_up/config.py` to the strength it marks as best.
 
+## Why I liked it
+
+After you rate something **Loved** or **Liked**, Next Up asks "What did you love about it?" It's optional, and the rating is already saved, so you can just scroll on.
+
+- **Tap a suggestion.** They come from the title's own sub-genres and keywords, such as "space opera" or "sports documentary."
+- **Or type your own.** Matches appear as you type. A typo gets a "Did you mean," and only the word you tap is saved. A word that matches nothing on your services isn't saved at all.
+- **Add reasons to titles you rated before.** In **Build my taste**, tap any title. Highlighted ones already have reasons.
+- **Changed your mind?** **Build my taste** lists what you said you like, with **remove** next to each.
+
+**How it changes your picks:** loving a title teaches Next Up a little about every one of its keywords. A reason says which one mattered, so it counts like loving two more titles with that word. It starts the next morning, and picks say "you said you like space opera." It's a nudge: the whole taste profile adds at most a quarter to a title's score, so reasons can't bury everything else.
+
+The nightly job builds the list of words. Until it has run once, the question doesn't appear.
+
+**Your change for this phase:** `REASON_BOOST` in `next_up/config.py` sets how much a reason counts.
+
 ## Ask Claude about Next Up (phase 8)
 
 Next Up is also a **connector for the Claude app**, a small MCP server inside the website. Ask Claude on your phone, "what should I watch tonight, maybe a music doc?", and Claude reads your picks, your taste and what's streaming through these tools:
@@ -244,6 +259,7 @@ A new rating hides that title right away; the order of picks is recalculated ove
 - [x] **Phase 5c** Quick filters: Documentary, Sports, Music, Feel-good
 - [x] **Phase 7a** Smarter taste: a genre and keyword taste profile, negative signals, and a taste test
 - [ ] **Phase 7b** Microgenres, with a For you chip row
+- [x] **Why I liked it** Say what you loved about a title, with suggestions and typo checks
 - [x] **Phase 8** A Next Up connector for the Claude app: ask Claude what to watch
 - [x] **Phase 9a** Ask Next Up: type what you're in the mood for
 - [x] **Phase 9b** The Ask eval: 10 test questions, code checks and an AI judge

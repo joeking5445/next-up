@@ -74,7 +74,7 @@ export const TOOLS = [
   {
     name: "get_my_taste",
     title: "My taste",
-    description: "What the user loved, liked, found meh or bailed on, and the genres they turned down. Use it to explain or tailor recommendations.",
+    description: "What the user loved, liked, found meh or bailed on, what they said they liked about titles, and the genres they turned down. Use it to explain or tailor recommendations.",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true },
   },
@@ -246,7 +246,7 @@ async function search(db, args, kind, limit) {
 }
 
 async function taste(db) {
-  const { counts, taste: steering, disliked_genres: dislikedGenres } = await profile(db);
+  const { counts, taste: steering, disliked_genres: dislikedGenres, reasons } = await profile(db);
   const { results } = await db.prepare(
     `SELECT t.title, r.rating FROM ratings r JOIN titles t ON t.kind = r.kind AND t.tmdb_id = r.tmdb_id
      WHERE r.viewer = ? AND r.rating IN ('meh', 'bailed') ORDER BY r.rated_at DESC LIMIT 50`,
@@ -258,6 +258,7 @@ async function taste(db) {
     meh: results.filter((r) => r.rating === "meh").map((r) => r.title),
     bailed: results.filter((r) => r.rating === "bailed").map((r) => r.title),
     turned_down_genres: dislikedGenres,
+    says_they_like: reasons.map((r) => r.label),
   };
 }
 

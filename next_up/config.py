@@ -101,3 +101,44 @@ QUICK_FILTERS = {
 #   from 0 (links only) to 1 (the profile can add as much as a loved link).
 TASTE_STRENGTH = 5
 PROFILE_WEIGHT = 0.25
+
+# YOUR CHANGE (why I liked it): how much a reason you tap counts, compared to
+# a word Next Up only noticed. 2 means tapping "heist" on one title counts
+# like loving two more heist titles. 0 ignores your reasons.
+REASON_BOOST = 2
+
+# A word is offered as a reason only if at least this many titles on your
+# services have it. Rarer words would have nothing to recommend.
+REASON_MIN_TITLES = 3
+
+# TMDB keywords that never make a useful reason: how a movie ends, where the
+# story came from, viewers' moods, and subjects nobody should be asked if
+# they "loved".
+NOT_REASONS = {
+    # production notes
+    "aftercreditsstinger", "duringcreditsstinger", "sequel", "prequel", "remake", "reboot", "spin off",
+    "woman director", "miniseries", "metrocolor", "3d animation", "live action and animation", "cliché",
+    "flashback", "told in flashback", "interview", "archive footage", "usa", "life and career", "documentary",
+    # moods and reactions
+    "absurd", "admiring", "adoring", "affectation", "aggressive", "ambiguous", "ambivalent", "amused", "angry",
+    "antagonistic", "anxious", "apathetic", "apologetic", "appreciative", "approving", "arrogant", "assertive",
+    "audacious", "authoritarian", "awestruck", "baffled", "bewildered", "biting", "bitter", "blunt", "bold",
+    "brisk", "callous", "calm", "candid", "captivating", "casual", "cautionary", "celebratory", "cheerful",
+    "clinical", "comforting", "commanding", "compassionate", "complex", "complicated", "critical", "cruel",
+    "curious", "cynical", "defiant", "depressed", "depressing", "desperate", "detached", "dignified",
+    "disgusted", "disheartening", "distressing", "disturbed", "dramatic", "dreary", "earnest", "empathetic",
+    "enchant", "enthusiastic", "euphoric", "excited", "exciting", "exhilarated", "exuberant", "factual",
+    "familiar", "farcical", "foreboding", "frantic", "frightened", "frustrated", "gentle", "gloomy", "grand",
+    "grim", "harsh", "hilarious", "hopeful", "horrified", "hostile", "informative", "intense", "intimate",
+    "introspective", "irreverent", "joyful", "joyous", "loving", "malicious", "matter of fact", "mean spirited",
+    "melodramatic", "mischievous", "ominous", "optimistic", "pathetic", "playful", "powerful", "pretentious",
+    "provocative", "questioning", "reflective", "reminiscent", "ridiculous", "sarcastic", "sentimental",
+    "serene", "serious", "shocking", "sincere", "sinister", "somber", "straightforward", "sympathetic",
+    "tense", "thoughtful", "tragic", "unassuming", "understated", "vibrant", "wistful", "wonder", "zealous",
+    # hard subjects
+    "alcoholism", "bdsm", "brutality", "cancer", "child abuse", "child kidnapping", "corpse", "death",
+    "death of father", "death of wife", "depression", "drug abuse", "drug addiction", "dying and death",
+    "eroticism", "grief", "holocaust (shoah)", "incest", "loss of loved one", "mass murder", "masturbation",
+    "nazi", "police brutality", "prostitute", "racism", "rape", "sadism", "sexual assault", "slavery",
+    "suicide", "suicide attempt", "terminal illness", "torture", "trauma",
+}

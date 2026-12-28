@@ -61,6 +61,26 @@ function checkGenres(genres) {
   return genres;
 }
 
+// What you liked about a title: a short list of features, such as
+// "kw:heist" or "genre:Comedy". data.js then checks that each one is real.
+export const MOST_REASONS = 10;
+export function validateReasons(body) {
+  const { kind, tmdb_id } = validateKey(body);
+  const features = body.features;
+  if (!Array.isArray(features) || features.length > MOST_REASONS
+      || !features.every((f) => typeof f === "string" && /^(genre|kw):.{1,80}$/.test(f))) {
+    throw new Error(`Reasons must be a list of ${MOST_REASONS} at most`);
+  }
+  return { kind, tmdb_id, features: [...new Set(features)] };
+}
+
+export function validateKey(item) {
+  if (!item || !KINDS.has(item.kind) || !Number.isInteger(item.tmdb_id)) {
+    throw new Error("Which title? It needs a kind and a tmdb_id");
+  }
+  return { kind: item.kind, tmdb_id: item.tmdb_id };
+}
+
 // Links for the details sheet, from what the nightly job saved.
 export function withLinks(row) {
   return {

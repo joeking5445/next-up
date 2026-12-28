@@ -65,7 +65,9 @@ export async function profile(db) {
   ).bind(VIEWER).all();
   for (const row of rows) counts[row.rating] = row.n;
   const { results: taste } = await db.prepare(
-    `SELECT t.kind, t.tmdb_id, t.title, t.year, t.poster_url, r.rating
+    `SELECT t.kind, t.tmdb_id, t.title, t.year, t.poster_url, r.rating,
+            EXISTS (SELECT 1 FROM rating_reasons rr WHERE rr.viewer = r.viewer AND rr.kind = r.kind
+                    AND rr.tmdb_id = r.tmdb_id) AS has_reasons
      FROM ratings r JOIN titles t ON t.kind = r.kind AND t.tmdb_id = r.tmdb_id
      WHERE r.viewer = ? AND r.rating IN ('loved', 'liked')
      ORDER BY r.rating = 'loved' DESC, r.rated_at DESC`,
@@ -73,7 +75,15 @@ export async function profile(db) {
   const { results: genres } = await db.prepare(
     "SELECT genre FROM genre_dislikes WHERE viewer = ? ORDER BY genre",
   ).bind(VIEWER).all();
-  return { counts, taste, disliked_genres: genres.map((row) => row.genre) };
+  // Only reasons on titles still loved or liked, because only those count.
+  const { results: reasons } = await db.prepare(
+    `SELECT rr.feature, COUNT(*) AS titles FROM rating_reasons rr
+     JOIN ratings r ON r.viewer = rr.viewer AND r.kind = rr.kind AND r.tmdb_id = rr.tmdb_id
+     WHERE rr.viewer = ? AND r.rating IN ('loved', 'liked')
+     GROUP BY rr.feature ORDER BY titles DESC, rr.feature`,
+  ).bind(VIEWER).all();
+  return { counts, taste, disliked_genres: genres.map((row) => row.genre),
+    reasons: reasons.map((row) => ({ ...row, label: labelOf(row.feature) })) };
 }
 
 export function saveTitle(db, item) {
@@ -190,5 +200,79 @@ export async function undoDismissal(db, item) {
       .bind(VIEWER, item.kind, item.tmdb_id),
     ...item.genres.map((genre) => db.prepare("DELETE FROM genre_dislikes WHERE viewer = ? AND genre = ?")
       .bind(VIEWER, genre)),
+  ]);
+}
+
+// Why I liked it -------------------------------------------------------------
+
+const REASONS_OFFERED = 10;
+// Keywords ending in one of these name a sub-genre, such as "space opera".
+const SUB_GENRE = /(documentary|comedy|horror|thriller|fantasy|drama|opera|epic|noir|western|mystery|romance|romcom|sitcom|sorcery|procedural|heist|anime|musical|whodunit|satire|sci-fi|fiction|punk|slasher)$/;
+
+// "kw:heist" becomes "heist". Same as label() in next_up/taste.py.
+function labelOf(feature) {
+  return feature.slice(feature.indexOf(":") + 1).toLowerCase();
+}
+
+function split(text) {
+  return (text || "").split(",").map((part) => part.trim()).filter(Boolean);
+}
+
+// The known words among these features. D1 takes 100 values per query.
+async function knownWords(db, features) {
+  const some = features.slice(0, 100);
+  if (!some.length) return [];
+  const { results } = await db.prepare(
+    `SELECT feature, label, titles FROM taste_words WHERE feature IN (${some.map(() => "?").join(", ")})`,
+  ).bind(...some).all();
+  return results;
+}
+
+// Reasons to offer for one title: its sub-genres first, then its other
+// keywords, most specific first, then its broad genres. Plus what you chose before.
+export async function reasonsFor(db, kind, tmdbId) {
+  const row = await db.prepare("SELECT genres, keywords FROM title_details WHERE kind = ? AND tmdb_id = ?")
+    .bind(kind, tmdbId).first();
+  const own = [...split(row?.genres).map((g) => `genre:${g}`), ...split(row?.keywords).map((k) => `kw:${k.toLowerCase()}`)];
+  const group = (w) => (w.feature.startsWith("genre:") ? 2 : SUB_GENRE.test(w.label) ? 0 : 1);
+  const words = (await knownWords(db, own))
+    .sort((a, b) => group(a) - group(b) || a.titles - b.titles || a.label.localeCompare(b.label));
+  const { results: chosen } = await db.prepare(
+    "SELECT feature FROM rating_reasons WHERE viewer = ? AND kind = ? AND tmdb_id = ? ORDER BY created_at, feature",
+  ).bind(VIEWER, kind, tmdbId).all();
+  const { results: any } = await db.prepare("SELECT 1 FROM taste_words LIMIT 1").all();
+  const genres = words.filter((w) => group(w) === 2).slice(0, 3);
+  const keywords = words.filter((w) => group(w) < 2).slice(0, REASONS_OFFERED - genres.length);
+  return {
+    ready: any.length > 0,
+    suggestions: [...keywords, ...genres].map(({ feature, label }) => ({ feature, label })),
+    chosen: chosen.map(({ feature }) => ({ feature, label: labelOf(feature) })),
+  };
+}
+
+// Every word you can pick, for matching what's typed. The page asks once.
+export async function tasteWords(db) {
+  const { results } = await db.prepare("SELECT feature, label, titles FROM taste_words ORDER BY titles DESC, feature").all();
+  return { words: results };
+}
+
+// Replace a title's reasons. A word Next Up doesn't know is refused, so a
+// typo can never be saved, whatever the page sends. Words saved before are
+// fine even if they've since dropped off the list.
+export async function saveReasons(db, item) {
+  const rated = await db.prepare(
+    "SELECT 1 FROM ratings WHERE viewer = ? AND kind = ? AND tmdb_id = ? AND rating IN ('loved', 'liked')",
+  ).bind(VIEWER, item.kind, item.tmdb_id).first();
+  if (!rated) throw new Error("Rate it Loved or Liked first");
+  const known = new Set((await knownWords(db, item.features)).map((w) => w.feature));
+  (await reasonsFor(db, item.kind, item.tmdb_id)).chosen.forEach((c) => known.add(c.feature));
+  const unknown = item.features.find((f) => !known.has(f));
+  if (unknown) throw new Error(`Next Up doesn't know "${labelOf(unknown)}"`);
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare("DELETE FROM rating_reasons WHERE viewer = ? AND kind = ? AND tmdb_id = ?").bind(VIEWER, item.kind, item.tmdb_id),
+    ...item.features.map((feature) => db.prepare(
+      "INSERT INTO rating_reasons (viewer, kind, tmdb_id, feature, created_at) VALUES (?, ?, ?, ?, ?)",
+    ).bind(VIEWER, item.kind, item.tmdb_id, feature, now)),
   ]);
 }

@@ -69,6 +69,10 @@
   .sheet-panel .about { font-size: 15px; line-height: 1.55; }
   .chip-pick { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
   .chip-pick.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+  .why { margin-top: 10px; }
+  .why .ask { margin: 10px 0 0; }
+  button.chip { background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  button.chip.on { border-color: var(--accent); background: var(--accent-bg); }
   .ask { display: flex; gap: 8px; margin: 0 0 16px; }
   .ask input { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
   .answer { font-size: 16px; line-height: 1.45; margin: 0 0 12px; }
@@ -288,6 +292,201 @@
     return row;
   }
 
+  // Why I liked it ----------------------------------------------------------
+
+  // MATCHER START (tested in worker/test/reasons.test.js)
+  // Finds the known word you meant. It only ever offers words from Next Up's
+  // own list, so what you type is never saved as is.
+
+  // Lowercase, no accents, no punctuation: "Sci-Fi" becomes "sci fi".
+  function plain(text) {
+    return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  }
+
+  // How many slips apart two words are: a letter added, dropped, changed, or
+  // swapped with its neighbor each counts as one.
+  function slips(a, b) {
+    const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
+    for (let i = 1; i <= a.length; i++) {
+      rows.push([i]);
+      for (let j = 1; j <= b.length; j++) {
+        const same = a[i - 1] === b[j - 1] ? 0 : 1;
+        let best = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + same);
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) best = Math.min(best, rows[i - 2][j - 2] + 1);
+        rows[i].push(best);
+      }
+    }
+    return rows[a.length][b.length];
+  }
+
+  // Short words get no slack, or "war" would match "car".
+  function slipsAllowed(word) {
+    return word.length < 4 ? 0 : word.length < 8 ? 1 : 2;
+  }
+
+  // Returns { exact, close }: the word itself if you typed one, and up to
+  // five near ones to offer, best first.
+  function findWords(typed, words) {
+    const text = plain(typed);
+    if (text.length < 2) return { exact: null, close: [] };
+    const joined = text.replace(/ /g, "");
+    const parts = text.split(" ");
+    let exact = null;
+    const close = [];
+    words.forEach(word => {
+      const label = plain(word.label);
+      const labelJoined = label.replace(/ /g, "");
+      if (labelJoined === joined || labelJoined === joined + "s" || labelJoined + "s" === joined) {
+        // A genre and a keyword can share a name. The first is the more common.
+        if (!exact) exact = word;
+        return;
+      }
+      const labelParts = label.split(" ");
+      let distance = null;
+      if (parts.every(part => labelParts.some(l => l.startsWith(part))) || labelJoined.startsWith(joined)) distance = 0;
+      else {
+        const whole = Math.abs(labelJoined.length - joined.length) > 2 ? 99 : slips(joined, labelJoined);
+        if (whole <= slipsAllowed(joined)) distance = whole;
+        else {
+          const each = parts.map(part => Math.min(...labelParts.map(l =>
+            l.startsWith(part) ? 0 : Math.abs(l.length - part.length) > 2 ? 99 : slips(part, l))));
+          if (each.every((n, i) => n <= slipsAllowed(parts[i]))) distance = each.reduce((a, b) => a + b, 0) + 0.5;
+        }
+      }
+      if (distance !== null) close.push({ word, distance });
+    });
+    close.sort((a, b) => a.distance - b.distance || b.word.titles - a.word.titles);
+    return { exact, close: close.slice(0, 5).map(c => c.word) };
+  }
+  // MATCHER END
+
+  let tasteWordList = null;
+  const MOST_REASONS = 10;
+
+  // Tap what you liked, or type it. Always optional: the rating is already
+  // saved, so if anything here fails to load, the step just doesn't appear.
+  // (The Codespace app doesn't have it, only the live website does.)
+  async function whyBox(title, verb, done) {
+    let body;
+    try {
+      body = await api(`/api/reasons?kind=${title.kind}&tmdb_id=${title.tmdb_id}`);
+      if (body.ready && tasteWordList === null) tasteWordList = (await api("/api/words")).words;
+    } catch (error) {
+      return null;
+    }
+    if (!body.ready) return null;
+    const box = el("div", { class: "why" });
+    const chosen = new Set(body.chosen.map(c => c.feature));
+    const row = el("div", { class: "rates" });
+    const chips = new Map();
+    const note = el("p", { class: "muted", style: "margin:8px 0 0", role: "status" });
+    const near = el("div", { class: "rates" });
+
+    const toggle = (word, on) => {
+      if (on && !chosen.has(word.feature) && chosen.size >= MOST_REASONS) {
+        note.textContent = `That's the most you can pick (${MOST_REASONS}). Turn one off first.`;
+        return false;
+      }
+      on ? chosen.add(word.feature) : chosen.delete(word.feature);
+      chips.get(word.feature).classList.toggle("on", on);
+      chips.get(word.feature).setAttribute("aria-pressed", String(on));
+      return true;
+    };
+    const addChip = word => {
+      if (chips.has(word.feature)) return;
+      const chip = el("button", { class: "chip-pick", type: "button", "aria-pressed": "false" }, word.label);
+      chip.onclick = () => toggle(word, !chosen.has(word.feature));
+      chips.set(word.feature, chip);
+      row.append(chip);
+    };
+    [...body.suggestions, ...body.chosen].forEach(addChip);
+    body.chosen.forEach(word => toggle(word, true));
+
+    const form = el("form", { class: "ask" });
+    const input = el("input", { type: "text", maxlength: "60", autocomplete: "off", autocapitalize: "none",
+      "aria-label": "Something else you liked", placeholder: "Something else? \"heist\"" });
+    const add = el("button", { class: "ghost", type: "submit" }, "Add");
+    const pickWord = word => {
+      addChip(word);
+      if (!toggle(word, true)) return;
+      input.value = "";
+      near.replaceChildren();
+      note.textContent = `Added ${word.label}.`;
+    };
+    const offer = words => near.replaceChildren(...words.map(word => {
+      const chip = el("button", { class: "chip-pick", type: "button" }, word.label);
+      chip.onclick = () => pickWord(word);
+      return chip;
+    }));
+    input.oninput = () => {
+      const { exact, close } = findWords(input.value, tasteWordList);
+      const words = (exact ? [exact, ...close] : close).slice(0, 5);
+      note.textContent = words.length ? "Tap the one you mean:" : "";
+      offer(words);
+    };
+    // Returns false if there's typed text that still needs a tap.
+    const useTyped = () => {
+      if (!input.value.trim()) return true;
+      const typed = input.value.trim();
+      const { exact, close } = findWords(typed, tasteWordList);
+      if (exact) { pickWord(exact); return true; }
+      note.textContent = close.length
+        ? `Next Up doesn't know "${typed}". Did you mean:`
+        : `Nothing on your services matches "${typed}". Try a broader word, or clear it.`;
+      offer(close);
+      return false;
+    };
+    form.onsubmit = event => { event.preventDefault(); useTyped(); };
+    form.append(input, add);
+
+    const save = el("button", { class: "action", type: "button", style: "margin-top:12px" }, "Done");
+    save.onclick = async () => {
+      if (!useTyped()) return;
+      save.disabled = true;
+      try {
+        await post("/api/reasons", { kind: title.kind, tmdb_id: title.tmdb_id, features: [...chosen] });
+      } catch (error) {
+        note.textContent = error.message;
+        save.disabled = false;
+        return;
+      }
+      done([...chosen].map(feature => chips.get(feature).textContent));
+    };
+    box.append(el("p", { class: "muted", style: "margin:0" }, `What did you ${verb} about it? Optional.`), row, form, note, near, save);
+    return box;
+  }
+
+  // After a rating: the short note, then the optional question if you
+  // loved or liked it. Ignoring it is fine.
+  async function settleRated(card, title, label, message) {
+    settle(card, message);
+    const verb = { Loved: "love", Liked: "like" }[label];
+    if (!verb) return;
+    const box = await whyBox(title, verb, picked =>
+      settle(card, picked.length ? `${message} Noted: ${picked.join(", ")}.` : message));
+    if (box) card.append(box);
+  }
+
+  // The same question for a title you rated before, from Build my taste.
+  async function openWhy(title) {
+    const sheet = el("div", { class: "sheet" });
+    const panel = el("div", { class: "sheet-panel", role: "dialog", "aria-label": title.title });
+    const shut = () => { sheet.remove(); document.body.style.overflow = ""; };
+    const box = await whyBox(title, title.rating === "loved" ? "love" : "like", () => { shut(); loadTaste(); });
+    if (!box) {
+      errorBox.textContent = "Reasons aren't ready yet. They fill in after the next nightly update.";
+      return;
+    }
+    const cancel = el("button", { class: "ghost", type: "button", style: "margin-left:8px" }, "Cancel");
+    cancel.onclick = shut;
+    sheet.onclick = event => { if (event.target === sheet) shut(); };
+    box.append(cancel);
+    panel.append(el("div", { class: "sheet-grip" }), el("h2", {}, title.title), box);
+    sheet.append(panel);
+    document.body.style.overflow = "hidden";
+    document.body.append(sheet);
+  }
+
   // Tonight's picks ---------------------------------------------------------
 
   async function showPicks() {
@@ -426,7 +625,7 @@
     const watched = el("button", { class: "ghost", type: "button" }, "Watched it");
     const nope = el("button", { class: "ghost", type: "button" }, "Not for me");
     const rateIt = () => actions.replaceWith(ratingRow(pick, label =>
-      settle(card, `Rated ${pick.title}: ${label}. Your next picks will learn from it.`)));
+      settleRated(card, pick, label, `Rated ${pick.title}: ${label}. Your next picks will learn from it.`)));
     save.onclick = async () => {
       try {
         await post("/api/watchlist", cleanTitle(pick));
@@ -457,7 +656,7 @@
             return;
           }
           if (reason === "watched") {
-            const rates = ratingRow(pick, l => settle(card, `Rated ${pick.title}: ${l}. Your next picks will learn from it.`));
+            const rates = ratingRow(pick, l => settleRated(card, pick, l, `Rated ${pick.title}: ${l}. Your next picks will learn from it.`));
             rates.append(backButton(() => rates.replaceWith(reasons)));
             reasons.replaceWith(rates);
             return;
@@ -553,7 +752,7 @@
       const watched = el("button", { class: "ghost", type: "button" }, "Watched it");
       const remove = el("button", { class: "ghost", type: "button" }, "Remove");
       watched.onclick = () => actions.replaceWith(ratingRow(item, label =>
-        settle(card, `Rated ${item.title}: ${label}. Off your list.`)));
+        settleRated(card, item, label, `Rated ${item.title}: ${label}. Off your list.`)));
       remove.onclick = async () => {
         try {
           await post("/api/watchlist/remove", cleanTitle(item));
@@ -574,8 +773,8 @@
   // Build my taste ----------------------------------------------------------
 
   async function loadTaste() {
-    tasteBox.replaceChildren();
     const profile = await api("/api/profile");
+    tasteBox.replaceChildren();
     if (!profile.taste.length) return;
     tasteBox.append(el("h3", {}, "Your taste so far"));
     const counts = el("div", { class: "counts" });
@@ -585,8 +784,32 @@
       counts.append(card);
     });
     const chips = el("div", { class: "chips" });
-    profile.taste.forEach(title => chips.append(el("span", { class: "chip" }, title.title)));
-    tasteBox.append(counts, el("p", { class: "muted" }, "Titles steering your picks (loved and liked):"), chips);
+    profile.taste.forEach(title => {
+      const chip = el("button", { class: "chip" + (title.has_reasons ? " on" : ""), type: "button" }, title.title);
+      chip.onclick = () => openWhy(title);
+      chips.append(chip);
+    });
+    tasteBox.append(counts);
+    if ((profile.reasons || []).length) {
+      const said = el("div", { class: "chips" });
+      profile.reasons.forEach(reason => {
+        const chip = el("span", { class: "chip" }, reason.label + " ");
+        const undo = el("button", { class: "link", type: "button", "aria-label": `Remove ${reason.label}` }, "remove");
+        undo.onclick = async () => {
+          try {
+            await post("/api/reasons/remove", { feature: reason.feature });
+          } catch (error) {
+            errorBox.textContent = error.message;
+            return;
+          }
+          loadTaste();
+        };
+        chip.append(undo);
+        said.append(chip);
+      });
+      tasteBox.append(el("p", { class: "muted" }, "What you said you like:"), said);
+    }
+    tasteBox.append(el("p", { class: "muted" }, "Titles steering your picks (loved and liked). Tap one to say what you liked about it:"), chips);
     if ((profile.disliked_genres || []).length) {
       const genres = el("div", { class: "chips" });
       profile.disliked_genres.forEach(genre => {
