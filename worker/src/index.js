@@ -9,6 +9,7 @@
 //   GET  /api/profile  your rating counts and the titles steering picks
 //   POST /api/ratings  save ratings right away
 //   POST /api/dismiss  "not interested" or "not tonight" on a pick
+//   POST /api/dismiss/undo  take that back
 //   GET/POST /api/watchlist, POST /api/watchlist/remove  My list
 // Everything sits behind a password (the APP_PASSWORD secret), except the
 // Claude connector at /mcp/<code>, which needs the MCP_TOKEN secret instead.
@@ -20,8 +21,9 @@ import ICON_512 from "../../next_up/static/icon-512.png";
 import MANIFEST from "../../next_up/static/manifest.webmanifest";
 import {
   isAuthorized, safeEqual, sessionToken, validateDismissal, validateRatings, validateTitle,
+  validateUndo,
 } from "./logic.js";
-import { VIEWER, filters, grid, picks, profile, saveTitle, watchlist } from "./data.js";
+import { VIEWER, dismissTitle, filters, grid, picks, profile, saveTitle, undoDismissal, watchlist } from "./data.js";
 import { handleMcp } from "./mcp.js";
 import { ask, validateQuestion } from "./ask.js";
 
@@ -83,6 +85,7 @@ export default {
       if (url.pathname === "/api/profile") return json(await profile(env.DB));
       if (url.pathname === "/api/ratings" && request.method === "POST") return saveRatings(request, env.DB);
       if (url.pathname === "/api/dismiss" && request.method === "POST") return dismiss(request, env.DB);
+      if (url.pathname === "/api/dismiss/undo" && request.method === "POST") return undoDismiss(request, env.DB);
       if (url.pathname === "/api/watchlist" && request.method === "GET") return json(await watchlist(env.DB));
       if (url.pathname === "/api/watchlist" && request.method === "POST") return addToWatchlist(request, env.DB);
       if (url.pathname === "/api/watchlist/remove" && request.method === "POST") return removeFromWatchlist(request, env.DB);
@@ -148,17 +151,14 @@ async function readBody(request, check) {
 async function dismiss(request, db) {
   let item;
   try { item = await readBody(request, validateDismissal); } catch (error) { return json({ error: error.message }, 400); }
-  const now = new Date().toISOString();
-  await db.batch([
-    saveTitle(db, item),
-    db.prepare(
-      "INSERT OR REPLACE INTO dismissals (viewer, kind, tmdb_id, reason, hidden_until, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-    ).bind(VIEWER, item.kind, item.tmdb_id, item.reason, item.hidden_until, now),
-    ...item.genres.map((genre) => db.prepare(
-      "INSERT OR IGNORE INTO genre_dislikes (viewer, genre, created_at) VALUES (?, ?, ?)",
-    ).bind(VIEWER, genre, now)),
-  ]);
-  return json({ dismissed: true });
+  return json({ dismissed: true, new_genres: await dismissTitle(db, item) });
+}
+
+async function undoDismiss(request, db) {
+  let item;
+  try { item = await readBody(request, validateUndo); } catch (error) { return json({ error: error.message }, 400); }
+  await undoDismissal(db, item);
+  return json({ undone: true });
 }
 
 async function undoGenre(request, db) {

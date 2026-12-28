@@ -4,7 +4,7 @@ import json
 import unittest
 
 from next_up import cloud, db
-from next_up.app import parse_dismissal
+from next_up.app import parse_dismissal, parse_undo
 from next_up.picks import add_details, build_picks, rank
 from next_up.tmdb import length_label, parse_details
 from tests.fakes import FakeD1, FakeTmdb, show
@@ -92,6 +92,23 @@ class NotMyGenreTest(unittest.TestCase):
         db.dismiss(conn, show(1), "not_my_genre", genres=["Animation", "Family"])
         self.assertEqual(db.disliked_genres(conn), {"Animation", "Family"})
         self.assertIn(("tv", 1), db.hidden_keys(conn))
+
+    def test_undo_brings_it_back_but_keeps_earlier_genres(self):
+        conn = db.connect(":memory:")
+        db.dismiss(conn, show(1), "not_my_genre", genres=["Family"])
+        added = db.dismiss(conn, show(2), "not_my_genre", genres=["Animation", "Family"])
+        self.assertEqual(added, ["Animation"])
+        db.undo_dismissal(conn, "tv", 2, genres=added)
+        self.assertEqual(db.disliked_genres(conn), {"Family"})
+        self.assertEqual(db.hidden_keys(conn), {("tv", 1)})
+
+    def test_undo_request_is_checked(self):
+        title, genres = parse_undo(json.dumps({**show(1), "genres": ["Animation"]}).encode())
+        self.assertEqual((title["tmdb_id"], genres), (1, ["Animation"]))
+        with self.assertRaises(ValueError):
+            parse_undo(json.dumps({**show(1), "genres": "Animation"}).encode())
+        with self.assertRaises(ValueError):
+            parse_undo(b"{}")
 
     def test_needs_a_genre(self):
         with self.assertRaises(ValueError):
