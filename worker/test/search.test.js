@@ -67,3 +67,14 @@ test("surprises come only from taste ranks 50 to 150, loved by critics, never ra
     assert.notEqual(s.title, "T52", "already rated");
   }
 });
+
+test("search leaves out titles saved to My list, but get_my_list still shows them", async () => {
+  const db = seeded();
+  db.sqlite.exec("INSERT INTO watchlist (viewer, kind, tmdb_id, added_at) VALUES ('me', 'movie', 2, '2026-12-01')");
+  // 'Short New' is saved, so a search that would have found it now skips it.
+  assert.deepEqual(titles(await runTool("search_catalog", { query: "comedy", service: "Netflix" }, db)), ["Long New", "Peacock Movie"]);
+  assert.ok(!titles(await runTool("search_catalog", { max_minutes: 90 }, db)).includes("Short New"));
+  // Someone else's list does not hide anything.
+  db.sqlite.exec("DELETE FROM watchlist; INSERT INTO watchlist VALUES ('someone-else', 'movie', 2, '2026-12-01')");
+  assert.ok(titles(await runTool("search_catalog", { query: "comedy" }, db)).includes("Short New"));
+});
