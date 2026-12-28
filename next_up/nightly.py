@@ -28,6 +28,7 @@ from next_up.config import GRID_QUEUE_SIZE, PICKS_STORED, PICKS_STORED_ALL, QUIC
 from next_up.filters import chips, filter_list
 from next_up.picks import add_details, build_picks
 from next_up.sync import omdb_scores, rt_lookup_from, run_sync
+from next_up.taste import taste_words
 from next_up.tmdb import TmdbClient
 from next_up.watchmode import WatchmodeClient
 
@@ -52,6 +53,9 @@ def prepare(conn, tmdb, log=print):
         db.save_pick_list(conn, filter_list(key), picks)
         log(f"  {QUICK_FILTERS[key]['label']}: {len(picks)} picks")
     db.save_filters(conn, chips())
+    words = taste_words(catalog)
+    db.save_taste_words(conn, words)
+    log(f"  reasons: {len(words)} words to choose from")
     grid = build_grid(conn, tmdb, size=GRID_QUEUE_SIZE)
     db.save_grid_queue(conn, grid)
     log(f"  tap grid: {len(grid)} titles ready")

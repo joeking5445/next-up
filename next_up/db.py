@@ -28,11 +28,14 @@ Your choices on picks (phase 5a), written by the website:
   "not tonight" hides a pick for a week)
 - watchlist: titles you saved to My list
 - genre_dislikes: genres you turned down with "Not my genre"
+- rating_reasons: what you said you liked about a title, such as "heist"
 
 Details (phase 5b), filled by the nightly job:
 - title_details: description, genres, trailer, IMDb id, length and
   keywords, looked up once per title on TMDB
 - quick_filters: the filter chips, copied from config.py each night
+- taste_words: the genres and keywords you can give as a reason, with how
+  many titles on your services have each one
 
 Every table uses the same (kind, tmdb_id) pair to name a title, which is
 what lets phase 4 match your ratings to what's streaming.
@@ -179,6 +182,19 @@ CREATE TABLE IF NOT EXISTS quick_filters (
     key TEXT PRIMARY KEY,
     label TEXT NOT NULL,
     position INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rating_reasons (
+    viewer TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    feature TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (viewer, kind, tmdb_id, feature)
+);
+CREATE TABLE IF NOT EXISTS taste_words (
+    feature TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    titles INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS sync_runs (
     finished_at TEXT NOT NULL,
@@ -629,11 +645,20 @@ def save_filters(conn, chips):
 
 
 def rated_titles(conn, viewer="me"):
-    """Every title you've rated (not "not seen"), with its rating."""
+    """Every title you've rated (not "not seen"), with its rating and your reasons."""
+    reasons = {}
+    for row in conn.execute("SELECT kind, tmdb_id, feature FROM rating_reasons WHERE viewer = ?", (viewer,)):
+        reasons.setdefault((row["kind"], row["tmdb_id"]), []).append(row["feature"])
     rows = conn.execute(
         """SELECT t.kind, t.tmdb_id, t.title, t.year, t.poster_url, r.rating
            FROM ratings r JOIN titles t ON t.kind = r.kind AND t.tmdb_id = r.tmdb_id
            WHERE r.viewer = ? AND r.rating IN ('loved', 'liked', 'meh', 'bailed')""",
         (viewer,),
     )
-    return [dict(row) for row in rows]
+    return [{**row, "reasons": reasons.get((row["kind"], row["tmdb_id"]), [])} for row in rows]
+
+
+def save_taste_words(conn, words):
+    conn.execute("DELETE FROM taste_words")
+    conn.executemany("INSERT INTO taste_words (feature, label, titles) VALUES (:feature, :label, :titles)", words)
+    conn.commit()

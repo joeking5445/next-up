@@ -10,6 +10,8 @@
 //   POST /api/ratings  save ratings right away
 //   POST /api/dismiss  "not interested" or "not tonight" on a pick
 //   POST /api/dismiss/undo  take that back
+//   GET/POST /api/reasons, POST /api/reasons/remove  what you liked about a title
+//   GET  /api/words    every word you can give as a reason
 //   GET/POST /api/watchlist, POST /api/watchlist/remove  My list
 // Everything sits behind a password (the APP_PASSWORD secret), except the
 // Claude connector at /mcp/<code>, which needs the MCP_TOKEN secret instead.
@@ -21,9 +23,12 @@ import ICON_512 from "../../next_up/static/icon-512.png";
 import MANIFEST from "../../next_up/static/manifest.webmanifest";
 import {
   isAuthorized, safeEqual, sessionToken, validateDismissal, validateRatings, validateTitle,
-  validateUndo,
+  validateKey, validateReasons, validateUndo,
 } from "./logic.js";
-import { VIEWER, dismissTitle, filters, grid, picks, profile, saveTitle, undoDismissal, watchlist } from "./data.js";
+import {
+  VIEWER, dismissTitle, filters, grid, picks, profile, reasonsFor, saveReasons, saveTitle, tasteWords,
+  undoDismissal, watchlist,
+} from "./data.js";
 import { handleMcp } from "./mcp.js";
 import { ask, validateQuestion } from "./ask.js";
 
@@ -86,6 +91,10 @@ export default {
       if (url.pathname === "/api/ratings" && request.method === "POST") return saveRatings(request, env.DB);
       if (url.pathname === "/api/dismiss" && request.method === "POST") return dismiss(request, env.DB);
       if (url.pathname === "/api/dismiss/undo" && request.method === "POST") return undoDismiss(request, env.DB);
+      if (url.pathname === "/api/words") return json(await tasteWords(env.DB));
+      if (url.pathname === "/api/reasons" && request.method === "GET") return getReasons(url, env.DB);
+      if (url.pathname === "/api/reasons" && request.method === "POST") return setReasons(request, env.DB);
+      if (url.pathname === "/api/reasons/remove" && request.method === "POST") return removeReason(request, env.DB);
       if (url.pathname === "/api/watchlist" && request.method === "GET") return json(await watchlist(env.DB));
       if (url.pathname === "/api/watchlist" && request.method === "POST") return addToWatchlist(request, env.DB);
       if (url.pathname === "/api/watchlist/remove" && request.method === "POST") return removeFromWatchlist(request, env.DB);
@@ -165,6 +174,29 @@ async function undoGenre(request, db) {
   const body = await request.json().catch(() => ({}));
   if (typeof body.genre !== "string" || !body.genre) return json({ error: "Which genre?" }, 400);
   await db.prepare("DELETE FROM genre_dislikes WHERE viewer = ? AND genre = ?").bind(VIEWER, body.genre).run();
+  return json({ removed: true });
+}
+
+async function getReasons(url, db) {
+  let title;
+  try {
+    title = validateKey({ kind: url.searchParams.get("kind"), tmdb_id: Number(url.searchParams.get("tmdb_id")) });
+  } catch (error) { return json({ error: error.message }, 400); }
+  return json(await reasonsFor(db, title.kind, title.tmdb_id));
+}
+
+async function setReasons(request, db) {
+  try {
+    await saveReasons(db, await readBody(request, validateReasons));
+  } catch (error) { return json({ error: error.message }, 400); }
+  return json({ saved: true });
+}
+
+// Take one reason back from every title that has it.
+async function removeReason(request, db) {
+  const body = await request.json().catch(() => ({}));
+  if (typeof body.feature !== "string" || !body.feature) return json({ error: "Which reason?" }, 400);
+  await db.prepare("DELETE FROM rating_reasons WHERE viewer = ? AND feature = ?").bind(VIEWER, body.feature).run();
   return json({ removed: true });
 }
 

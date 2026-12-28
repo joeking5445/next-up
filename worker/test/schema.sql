@@ -125,6 +125,19 @@ CREATE TABLE IF NOT EXISTS quick_filters (
     label TEXT NOT NULL,
     position INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS rating_reasons (
+    viewer TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    feature TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (viewer, kind, tmdb_id, feature)
+);
+CREATE TABLE IF NOT EXISTS taste_words (
+    feature TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    titles INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sync_runs (
     finished_at TEXT NOT NULL,
     watchmode_requests INTEGER NOT NULL,

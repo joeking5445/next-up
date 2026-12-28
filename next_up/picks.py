@@ -81,14 +81,16 @@ def final_score(quality_score, match, dislike=0.0):
 PROFILE_REASON_THRESHOLD = 0.15
 
 
-def reason(because, profile_score=0.0, top_features=()):
+def reason(because, profile_score=0.0, top_features=(), said=()):
     """A short, human reason for the pick."""
     loved = [b["title"] for b in because if b["rating"] == "loved"]
     liked = [b["title"] for b in because if b["rating"] != "loved"]
-    if loved:
-        return "Because you loved " + join_names(loved)
-    if liked:
-        return "Because you liked " + join_names(liked)
+    you_like = "you said you like " + " and ".join(label(f) for f in said) if said else ""
+    if loved or liked:
+        start = "Because you loved " + join_names(loved) if loved else "Because you liked " + join_names(liked)
+        return f"{start}, and {you_like}" if said else start
+    if said:
+        return you_like[0].upper() + you_like[1:]
     if profile_score >= PROFILE_REASON_THRESHOLD and top_features:
         return "Fits your taste for " + " and ".join(label(f) for f in top_features)
     return "Highly rated on your services"
@@ -167,7 +169,7 @@ def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS
             "quality": quality_score,
             "match": match,
             "score": score,
-            "reason": reason(because, profile_score, top),
+            "reason": reason(because, profile_score, top, profile.said(title) if profile else ()),
             "scores": score_label(title),
             "rt_scores": rt_scores(title),
         })
