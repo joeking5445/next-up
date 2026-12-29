@@ -8,6 +8,7 @@
 //   GET  /api/grid     the next tap-grid titles, minus anything answered
 //   GET  /api/profile  your rating counts and the titles steering picks
 //   POST /api/ratings  save ratings right away
+//   POST /api/ratings/undo  take one back
 //   POST /api/dismiss  "not interested" or "not tonight" on a pick
 //   POST /api/dismiss/undo  take that back
 //   GET/POST /api/reasons, POST /api/reasons/remove  what you liked about a title
@@ -23,11 +24,11 @@ import ICON_512 from "../../next_up/static/icon-512.png";
 import MANIFEST from "../../next_up/static/manifest.webmanifest";
 import {
   isAuthorized, safeEqual, sessionToken, validateDismissal, validateRatings, validateTitle,
-  validateKey, validateReasons, validateUndo,
+  validateKey, validateRatingUndo, validateReasons, validateUndo,
 } from "./logic.js";
 import {
-  VIEWER, dismissTitle, filters, grid, picks, profile, reasonsFor, saveReasons, saveTitle, tasteWords,
-  undoDismissal, watchlist,
+  VIEWER, beforeRating, dismissTitle, filters, grid, picks, profile, reasonsFor, saveReasons, saveTitle, tasteWords,
+  undoDismissal, undoRating, watchlist,
 } from "./data.js";
 import { handleMcp } from "./mcp.js";
 import { ask, validateQuestion } from "./ask.js";
@@ -89,6 +90,7 @@ export default {
       if (url.pathname === "/api/grid") return json(await grid(env.DB));
       if (url.pathname === "/api/profile") return json(await profile(env.DB));
       if (url.pathname === "/api/ratings" && request.method === "POST") return saveRatings(request, env.DB);
+      if (url.pathname === "/api/ratings/undo" && request.method === "POST") return takeBackRating(request, env.DB);
       if (url.pathname === "/api/dismiss" && request.method === "POST") return dismiss(request, env.DB);
       if (url.pathname === "/api/dismiss/undo" && request.method === "POST") return undoDismiss(request, env.DB);
       if (url.pathname === "/api/words") return json(await tasteWords(env.DB));
@@ -131,6 +133,8 @@ async function saveRatings(request, db) {
   } catch (error) {
     return json({ error: error.message }, 400);
   }
+  // Only a single rating has a Back button, so a whole round skips this.
+  const before = items.length === 1 ? await beforeRating(db, items[0]) : undefined;
   const now = new Date().toISOString();
   const statements = [];
   for (const item of items) {
@@ -149,7 +153,14 @@ async function saveRatings(request, db) {
     }
   }
   if (statements.length) await db.batch(statements);
-  return json({ saved: items.length });
+  return json({ saved: items.length, before });
+}
+
+async function takeBackRating(request, db) {
+  let item;
+  try { item = await readBody(request, validateRatingUndo); } catch (error) { return json({ error: error.message }, 400); }
+  await undoRating(db, item);
+  return json({ undone: true });
 }
 
 // Read the request and check it. Throws if it isn't valid JSON or fails the check.

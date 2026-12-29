@@ -182,7 +182,7 @@
   }
 
   // JOE'S CHANGE: this is the wording on the button that backs out of
-  // "Not for me" without saving. Try "Never mind" or "Go back".
+  // "Not for me" or a rating without keeping it. Try "Never mind" or "Go back".
   const BACK_LABEL = "Back";
   function backButton(goBack) {
     const button = el("button", { class: "ghost", type: "button", style: "justify-self:start" }, BACK_LABEL);
@@ -273,19 +273,21 @@
     return node;
   }
 
-  // One-tap rating buttons; calls done(label) after saving.
+  // One-tap rating buttons; calls done(label, before) after saving. "before" is
+  // how the title stood until then, which Back needs.
   function ratingRow(title, done) {
     const row = el("div", { class: "rates" });
     RATINGS.forEach(([key, label]) => {
       const button = el("button", { class: "ghost", type: "button" }, label);
       button.onclick = async () => {
+        let saved;
         try {
-          await saveRatings([{ ...cleanTitle(title), rating: key }]);
+          saved = await saveRatings([{ ...cleanTitle(title), rating: key }]);
         } catch (error) {
           errorBox.textContent = error.message;
           return;
         }
-        done(label);
+        done(label, saved.before);
       };
       row.append(button);
     });
@@ -457,14 +459,31 @@
   }
 
   // After a rating: the short note, then the optional question if you
-  // loved or liked it. Ignoring it is fine.
-  async function settleRated(card, title, label, message) {
+  // loved or liked it. Ignoring it is fine. Back takes the rating back and
+  // shows the rating buttons again.
+  async function settleRated(card, title, label, message, before) {
+    const wasShowing = [...card.childNodes];
     settle(card, message);
     const verb = { Loved: "love", Liked: "like" }[label];
-    if (!verb) return;
-    const box = await whyBox(title, verb, picked =>
+    const box = verb && await whyBox(title, verb, picked =>
       settle(card, picked.length ? `${message} Noted: ${picked.join(", ")}.` : message));
     if (box) card.append(box);
+    // Only the live website reports "before", so only it has this Back button.
+    if (!before) return;
+    const back = backButton(async () => {
+      back.disabled = true;
+      try {
+        await post("/api/ratings/undo", { ...cleanTitle(title), before });
+      } catch (error) {
+        errorBox.textContent = error.message;
+        back.disabled = false;
+        return;
+      }
+      card.style.display = "";
+      card.replaceChildren(...wasShowing);
+    });
+    if (box) back.style.marginLeft = "8px";
+    (box || card).append(back);
   }
 
   // The same question for a title you rated before, from Build my taste.
@@ -477,10 +496,10 @@
       errorBox.textContent = "Reasons aren't ready yet. They fill in after the next nightly update.";
       return;
     }
-    const cancel = el("button", { class: "ghost", type: "button", style: "margin-left:8px" }, "Cancel");
-    cancel.onclick = shut;
+    const back = backButton(shut);
+    back.style.marginLeft = "8px";
     sheet.onclick = event => { if (event.target === sheet) shut(); };
-    box.append(cancel);
+    box.append(back);
     panel.append(el("div", { class: "sheet-grip" }), el("h2", {}, title.title), box);
     sheet.append(panel);
     document.body.style.overflow = "hidden";
@@ -624,8 +643,12 @@
     const save = el("button", { class: "ghost", type: "button" }, "Save to My list");
     const watched = el("button", { class: "ghost", type: "button" }, "Watched it");
     const nope = el("button", { class: "ghost", type: "button" }, "Not for me");
-    const rateIt = () => actions.replaceWith(ratingRow(pick, label =>
-      settleRated(card, pick, label, `Rated ${pick.title}: ${label}. Your next picks will learn from it.`)));
+    const rateIt = () => {
+      const rates = ratingRow(pick, (label, before) =>
+        settleRated(card, pick, label, `Rated ${pick.title}: ${label}. Your next picks will learn from it.`, before));
+      rates.append(backButton(() => rates.replaceWith(actions)));
+      actions.replaceWith(rates);
+    };
     save.onclick = async () => {
       try {
         await post("/api/watchlist", cleanTitle(pick));
@@ -656,7 +679,8 @@
             return;
           }
           if (reason === "watched") {
-            const rates = ratingRow(pick, l => settleRated(card, pick, l, `Rated ${pick.title}: ${l}. Your next picks will learn from it.`));
+            const rates = ratingRow(pick, (l, before) =>
+              settleRated(card, pick, l, `Rated ${pick.title}: ${l}. Your next picks will learn from it.`, before));
             rates.append(backButton(() => rates.replaceWith(reasons)));
             reasons.replaceWith(rates);
             return;
@@ -751,8 +775,12 @@
       const actions = el("div", { class: "actions" });
       const watched = el("button", { class: "ghost", type: "button" }, "Watched it");
       const remove = el("button", { class: "ghost", type: "button" }, "Remove");
-      watched.onclick = () => actions.replaceWith(ratingRow(item, label =>
-        settleRated(card, item, label, `Rated ${item.title}: ${label}. Off your list.`)));
+      watched.onclick = () => {
+        const rates = ratingRow(item, (label, before) =>
+          settleRated(card, item, label, `Rated ${item.title}: ${label}. Off your list.`, before));
+        rates.append(backButton(() => rates.replaceWith(actions)));
+        actions.replaceWith(rates);
+      };
       remove.onclick = async () => {
         try {
           await post("/api/watchlist/remove", cleanTitle(item));
@@ -871,6 +899,12 @@
     view.append(tiles, bar);
   }
 
+  // The grid is long and the next screen is short. Without this, the page
+  // keeps its scroll position and the new screen opens at the bottom.
+  function toTop() {
+    window.scrollTo(0, 0);
+  }
+
   function rateOneByOne(queue) {
     const answers = [];
     const step = i => {
@@ -888,6 +922,7 @@
       });
       card.append(row);
       view.replaceChildren(card);
+      toTop();
     };
     step(0);
   }
@@ -906,6 +941,7 @@
     const next = el("button", { class: "action", type: "button" }, "Next round");
     next.onclick = () => showGrid();
     view.replaceChildren(next);
+    toTop();
     loadTaste();
   }
 

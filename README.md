@@ -170,6 +170,7 @@ After you rate something **Loved** or **Liked**, Next Up asks "What did you love
 - **Tap a suggestion.** They come from the title's own sub-genres and keywords, such as "space opera" or "sports documentary."
 - **Or type your own.** Matches appear as you type. A typo gets a "Did you mean," and only the word you tap is saved. A word that matches nothing on your services isn't saved at all.
 - **Add reasons to titles you rated before.** In **Build my taste**, tap any title. Highlighted ones already have reasons.
+- **Tapped the wrong rating?** **Back** takes the rating back, returns the title to My list if it was there, and shows the rating buttons again.
 - **Changed your mind?** **Build my taste** lists what you said you like, with **remove** next to each.
 
 **How it changes your picks:** loving a title teaches Next Up a little about every one of its keywords. A reason says which one mattered, so it counts like loving two more titles with that word. It starts the next morning, and picks say "you said you like space opera." It's a nudge: the whole taste profile adds at most a quarter to a title's score, so reasons can't bury everything else.
