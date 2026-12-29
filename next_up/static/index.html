@@ -87,6 +87,27 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes pulse { 50% { opacity: 0.45; } }
   @media (prefers-reduced-motion: reduce) { .spinner, .skeleton .block { animation: none; } }
+  .web { display: block; width: 100%; max-width: 520px; margin: 0 auto; }
+  .web line { stroke: var(--line); stroke-linecap: round; }
+  .web line.shared { stroke: var(--muted); opacity: 0.35; }
+  .web line.lit { stroke: var(--accent); opacity: 0.8; }
+  .web text { fill: var(--text); font-size: 13px; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+  .web .theme { cursor: pointer; outline: none; }
+  .web .theme circle.dot { fill: var(--card); stroke: var(--muted); stroke-width: 1.5; }
+  .web .theme.said circle.dot { fill: var(--accent); stroke: var(--accent); }
+  .web .theme .number { font-size: 14px; font-weight: 600; stroke: none; }
+  .web .theme.said .number { fill: var(--bg); }
+  .web .theme.faded { opacity: 0.35; }
+  .web .halo { fill: none; stroke: none; }
+  .web .theme.picked .halo, .web .theme:focus-visible .halo { stroke: var(--accent); stroke-width: 2.5; }
+  .web .you { fill: var(--text); }
+  .web text.you-label { fill: var(--bg); stroke: none; font-weight: 600; }
+  .web-key { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; margin: 4px 0 16px; font-size: 13px; color: var(--muted); }
+  .web-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1.5px solid var(--muted); }
+  .web-key .said::before { background: var(--accent); border-color: var(--accent); }
+  .web-detail { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .web-detail h2 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+  .web-detail .chips { margin-bottom: 0; }
   footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
 </style>
 </head>
@@ -468,11 +489,12 @@
   }
 
   // The same question for a title you rated before, from Build my taste.
-  async function openWhy(title) {
+  // "after" is what to refresh once you're done.
+  async function openWhy(title, after = loadTaste) {
     const sheet = el("div", { class: "sheet" });
     const panel = el("div", { class: "sheet-panel", role: "dialog", "aria-label": title.title });
     const shut = () => { sheet.remove(); document.body.style.overflow = ""; };
-    const box = await whyBox(title, title.rating === "loved" ? "love" : "like", () => { shut(); loadTaste(); });
+    const box = await whyBox(title, title.rating === "loved" ? "love" : "like", () => { shut(); after(); });
     if (!box) {
       errorBox.textContent = "Reasons aren't ready yet. They fill in after the next nightly update.";
       return;
@@ -774,6 +796,8 @@
 
   async function loadTaste() {
     const profile = await api("/api/profile");
+    // The web may have been opened while this was loading.
+    if (view.querySelector(".web-page")) return;
     tasteBox.replaceChildren();
     if (!profile.taste.length) return;
     tasteBox.append(el("h3", {}, "Your taste so far"));
@@ -848,6 +872,7 @@
     grid = body.titles;
     if (!grid.length) {
       subhead.textContent = body.message || "No new titles right now. Rate a few more as Loved to widen the mix.";
+      view.append(webButton());
       return;
     }
     subhead.textContent = "The ones you don't tap are saved as not seen, so they won't come back here.";
@@ -868,7 +893,7 @@
     go.onclick = () => rateOneByOne([...picked].map(i => grid[i]));
     const bar = el("div", { class: "bar" });
     bar.append(el("span", { class: "muted" }, `${grid.length} titles`), go);
-    view.append(tiles, bar);
+    view.append(webButton(), tiles, bar);
   }
 
   function rateOneByOne(queue) {
@@ -907,6 +932,173 @@
     next.onclick = () => showGrid();
     view.replaceChildren(next);
     loadTaste();
+  }
+
+  // My taste web ------------------------------------------------------------
+
+  function webButton() {
+    const button = el("button", { class: "ghost", type: "button", style: "margin-bottom:16px" }, "See my taste web");
+    button.onclick = () => showWeb();
+    return button;
+  }
+
+  // Drawings need their own kind of element, so el() can't make them.
+  function svg(tag, attrs = {}, text = "") {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  // WEB MATH START (tested in worker/test/web.test.js)
+  // Every pair of themes that share titles, with how many they share.
+  function sharedLinks(themes) {
+    const links = [];
+    themes.forEach((theme, a) => themes.forEach((other, b) => {
+      const shared = a < b ? theme.titles.filter(t => other.titles.includes(t)).length : 0;
+      if (shared) links.push({ a, b, shared });
+    }));
+    return links.sort((x, y) => y.shared - x.shared);
+  }
+
+  // The order to go around the circle: each theme sits next to the one it
+  // shares most with, so lines stay short and don't tangle.
+  function circleOrder(count, links) {
+    const between = (a, b) => (links.find(l => (l.a === a && l.b === b) || (l.a === b && l.b === a)) || { shared: 0 }).shared;
+    const left = Array.from({ length: count }, (_, i) => i);
+    const order = left.splice(0, 1);
+    while (left.length) {
+      const last = order[order.length - 1];
+      const next = left.reduce((best, i) => between(last, i) > between(last, best) ? i : best);
+      order.push(left.splice(left.indexOf(next), 1)[0]);
+    }
+    return order;
+  }
+
+  // Long names go on two lines, split at the space nearest the middle.
+  function twoLines(label) {
+    if (label.length <= 12 || !label.includes(" ")) return [label];
+    const spaces = [...label].flatMap((letter, i) => letter === " " ? [i] : []);
+    const cut = spaces.reduce((best, i) => Math.abs(i - label.length / 2) < Math.abs(best - label.length / 2) ? i : best);
+    return [label.slice(0, cut), label.slice(cut + 1)];
+  }
+  // WEB MATH END
+
+  // picked: the name of the theme to open with. After you add a reason the
+  // web is drawn again, and this keeps you on the same circle.
+  async function showWeb(picked = "") {
+    heading.textContent = "My taste web";
+    subhead.textContent = "Drawing your web...";
+    errorBox.textContent = "";
+    tasteBox.replaceChildren();
+    const page = el("div", { class: "web-page" });
+    const back = el("button", { class: "ghost", type: "button", style: "margin-bottom:8px" }, "Back to Build my taste");
+    back.onclick = () => setTab("taste");
+    page.append(back);
+    view.replaceChildren(page);
+    window.scrollTo(0, 0);
+    let web;
+    try {
+      web = await api("/api/taste-web");
+    } catch (error) {
+      if (!page.isConnected) return;
+      subhead.textContent = "";
+      // The Codespace app has no taste web, only the live website does.
+      errorBox.textContent = error.message === "Not found" ? "The taste web works on the live website." : error.message;
+      return;
+    }
+    // You may have gone to another tab while it loaded.
+    if (!page.isConnected) return;
+    if (web.themes.length < 3) {
+      subhead.textContent = "Not enough to draw yet. Rate a few more titles as Loved or Liked. New ones join after the nightly update.";
+      return;
+    }
+    subhead.textContent = "The themes in what you loved and liked. A bigger circle means more titles, and a line joins themes found in the same titles.";
+    const key = el("div", { class: "web-key" });
+    key.append(el("span", { class: "said" }, "You said you like it"), el("span", {}, "Next Up noticed it"));
+    const detail = el("div", { class: "web-detail", "aria-live": "polite" });
+    page.append(drawWeb(web, picked, detail), key, detail);
+  }
+
+  function drawWeb({ themes, titles }, picked, detail) {
+    const [WIDTH, HEIGHT, X, Y, REACH] = [360, 372, 180, 172, 132];
+    const links = sharedLinks(themes);
+    const most = Math.max(...themes.map(t => t.titles.length));
+    const spots = [];
+    circleOrder(themes.length, links).forEach((index, place) => {
+      const angle = 2 * Math.PI * place / themes.length - Math.PI / 2;
+      spots[index] = {
+        x: X + REACH * Math.cos(angle),
+        y: Y + REACH * Math.sin(angle),
+        // Square root, so a theme with twice the titles has twice the area.
+        size: Math.max(12, 26 * Math.sqrt(themes[index].titles.length / most)),
+      };
+    });
+
+    const drawing = svg("svg", { class: "web", viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: "group", "aria-label": "My taste web" });
+    spots.forEach(spot => drawing.append(svg("line", { x1: X, y1: Y, x2: spot.x, y2: spot.y })));
+    // Drawing every link makes a tangle, so each theme gets its two strongest.
+    // Tapping a theme shows all of its links.
+    const drawn = new Map();
+    const strongest = new Set(themes.flatMap((_, i) => links.filter(l => l.a === i || l.b === i).slice(0, 2)));
+    links.forEach(link => {
+      const [from, to] = [spots[link.a], spots[link.b]];
+      const line = svg("line", { class: "shared", x1: from.x, y1: from.y, x2: to.x, y2: to.y, "stroke-width": Math.min(1 + link.shared / 2, 6) });
+      drawn.set(link, line);
+      drawing.append(line);
+    });
+    drawing.append(svg("circle", { class: "you", cx: X, cy: Y, r: 22 }), svg("text", { class: "you-label", x: X, y: Y + 4.5 }, "You"));
+
+    const nodes = themes.map((theme, index) => {
+      const { x, y, size } = spots[index];
+      const count = `${theme.titles.length} title${theme.titles.length === 1 ? "" : "s"}`;
+      const node = svg("g", { class: "theme" + (theme.said ? " said" : ""), role: "button", tabindex: "0", "aria-label": `${theme.label}, ${count}` });
+      // A solid backing, so lines don't show through a faded circle.
+      drawing.append(svg("circle", { cx: x, cy: y, r: size, style: "fill:var(--bg)" }));
+      // The see-through circle makes small ones easy to tap.
+      node.append(svg("circle", { cx: x, cy: y, r: 30, fill: "transparent" }), svg("circle", { class: "halo", cx: x, cy: y, r: size + 4 }),
+        svg("circle", { class: "dot", cx: x, cy: y, r: size }), svg("text", { class: "number", x, y: y + 5 }, String(theme.titles.length)));
+      twoLines(theme.label).forEach((line, i) => node.append(svg("text", { x, y: y + size + 18 + i * 15 }, line)));
+      node.onclick = () => choose(index);
+      node.onkeydown = event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        choose(index);
+      };
+      drawing.append(node);
+      return node;
+    });
+
+    function choose(index) {
+      const theme = themes[index];
+      const near = links.filter(l => l.a === index || l.b === index);
+      const friends = near.map(l => l.a === index ? l.b : l.a);
+      drawn.forEach((line, link) => {
+        line.classList.toggle("lit", near.includes(link));
+        line.style.display = near.includes(link) || strongest.has(link) ? "" : "none";
+      });
+      nodes.forEach((node, i) => {
+        node.classList.toggle("picked", i === index);
+        node.classList.toggle("faded", i !== index && !friends.includes(i));
+        node.setAttribute("aria-pressed", String(i === index));
+      });
+      const chips = el("div", { class: "chips" });
+      theme.titles.map(t => titles[t]).forEach(title => {
+        const chip = el("button", { class: "chip", type: "button" }, title.title);
+        chip.onclick = () => openWhy(title, () => showWeb(theme.feature));
+        chips.append(chip);
+      });
+      const how = theme.said ? "You said you like this." : "Next Up noticed this in your ratings.";
+      const often = friends.length ? ` Often comes with ${friends.slice(0, 2).map(i => themes[i].label).join(" and ")}.` : "";
+      detail.replaceChildren(el("h2", {}, theme.label), el("p", { class: "muted", style: "margin:0" }, how + often),
+        el("p", { class: "muted", style: "margin:10px 0 0" }, "Tap a title to say what you liked about it:"), chips);
+    }
+    // Start with the whole web lit, unless you're coming back to one circle.
+    drawn.forEach((line, link) => { if (!strongest.has(link)) line.style.display = "none"; });
+    detail.append(el("p", { class: "muted", style: "margin:0" }, "Tap a circle to see the titles behind it."));
+    const again = themes.findIndex(theme => theme.feature === picked);
+    if (again >= 0) choose(again);
+    return drawing;
   }
 
   setTab("picks");

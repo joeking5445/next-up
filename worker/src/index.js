@@ -11,6 +11,7 @@
 //   POST /api/dismiss  "not interested" or "not tonight" on a pick
 //   POST /api/dismiss/undo  take that back
 //   GET/POST /api/reasons, POST /api/reasons/remove  what you liked about a title
+//   GET  /api/taste-web  the themes in your taste and the titles behind them
 //   GET  /api/words    every word you can give as a reason
 //   GET/POST /api/watchlist, POST /api/watchlist/remove  My list
 // Everything sits behind a password (the APP_PASSWORD secret), except the
@@ -29,6 +30,7 @@ import {
   VIEWER, dismissTitle, filters, grid, picks, profile, reasonsFor, saveReasons, saveTitle, tasteWords,
   undoDismissal, watchlist,
 } from "./data.js";
+import { tasteWeb } from "./web.js";
 import { handleMcp } from "./mcp.js";
 import { ask, validateQuestion } from "./ask.js";
 
@@ -91,6 +93,7 @@ export default {
       if (url.pathname === "/api/ratings" && request.method === "POST") return saveRatings(request, env.DB);
       if (url.pathname === "/api/dismiss" && request.method === "POST") return dismiss(request, env.DB);
       if (url.pathname === "/api/dismiss/undo" && request.method === "POST") return undoDismiss(request, env.DB);
+      if (url.pathname === "/api/taste-web") return json(await tasteWeb(env.DB));
       if (url.pathname === "/api/words") return json(await tasteWords(env.DB));
       if (url.pathname === "/api/reasons" && request.method === "GET") return getReasons(url, env.DB);
       if (url.pathname === "/api/reasons" && request.method === "POST") return setReasons(request, env.DB);

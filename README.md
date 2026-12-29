@@ -178,6 +178,19 @@ The nightly job builds the list of words. Until it has run once, the question do
 
 **Your change for this phase:** `REASON_BOOST` in `next_up/config.py` sets how much a reason counts.
 
+## My taste web
+
+**Build my taste**, then **See my taste web**, draws your taste as a web with you in the middle. Each circle is a theme from the titles you loved and liked.
+
+- **Bigger circle:** more titles have that theme. The number is how many.
+- **Filled circle:** you said you like it. An outline means Next Up noticed it.
+- **Line between circles:** the same titles have both themes. Thicker means more of them.
+- **Tap a circle** to see its titles, then tap a title to say what you liked about it. The web redraws with your answer.
+
+It uses the same points as the ranking (loved 2, liked 1, meh -1, bailed -2, and reasons count extra), and favors rare themes over ones found everywhere. Near duplicates, such as "hobbit" and "elves", show as one circle. It only exists on the live website, and reads your ratings each time you open it.
+
+**Your change for this phase:** `MOST_THEMES` in `worker/src/web.js` sets how many circles the web shows.
+
 ## Ask Claude about Next Up (phase 8)
 
 Next Up is also a **connector for the Claude app**, a small MCP server inside the website. Ask Claude on your phone, "what should I watch tonight, maybe a music doc?", and Claude reads your picks, your taste and what's streaming through these tools:
