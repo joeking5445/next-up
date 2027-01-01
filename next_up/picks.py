@@ -139,7 +139,7 @@ def award_line(title):
     Nominations and smaller awards are left for the details sheet.
     Same as awardLine() in worker/src/data.js.
     """
-    won = re.match(r"Won \d+ [^.]+", title.get("awards") or "")
+    won = re.match(r"Won \d+ [^.\d]*[^.\d\s]", title.get("awards") or "")
     return won.group() if won else None
 
 

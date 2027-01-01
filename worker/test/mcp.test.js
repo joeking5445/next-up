@@ -133,6 +133,8 @@ test("a big win is on the card, and the whole awards summary is in the details a
   assert.equal(nominated.awards, "Nominated for 1 Primetime Emmy. 2 wins total");
   await runTool("save_to_my_list", { kind: "tv", tmdb_id: 3 }, db);
   assert.equal((await watchlist(db)).items[0].award, "Won 1 Primetime Emmy");
+  db.sqlite.exec("UPDATE catalog SET awards = 'Won 2 BAFTA 5 wins & 16 nominations total' WHERE tmdb_id = 3");
+  assert.equal((await watchlist(db)).items[0].award, "Won 2 BAFTA");
   const { results: [found] } = await runTool("search_catalog", { query: "nfl" }, db);
   assert.match(found.awards, /^Nominated/);
 });

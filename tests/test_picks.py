@@ -67,6 +67,7 @@ class WordsTest(unittest.TestCase):
 
     def test_card_names_only_a_big_award_that_was_won(self):
         for awards, line in [("Won 4 Oscars. 157 wins & 220 nominations total", "Won 4 Oscars"),
+                             ("Won 2 BAFTA 5 wins & 16 nominations total", "Won 2 BAFTA"),
                              ("Nominated for 1 Oscar. 3 wins total", None), ("3 wins & 5 nominations", None), (None, None)]:
             self.assertEqual(award_line({"awards": awards}), line)
 

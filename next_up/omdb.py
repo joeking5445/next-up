@@ -53,8 +53,8 @@ def extract_awards(record):
     text = (record.get("Awards") or "").strip()
     if not text or text == "N/A":
         return None
-    # In case the two halves arrive run together, as in "Award5 wins".
-    return re.sub(r"(?<=[a-z])(?=\d+ (?:win|nomination))", ". ", text)
+    # The two halves sometimes arrive run together, as in "Won 2 BAFTA 5 wins".
+    return re.sub(r"^((?:Won|Nominated for) \d+ [A-Za-z ]*[A-Za-z]) ?(?=\d+ (?:win|nomination))", r"\1. ", text)
 
 
 def fetch_by_imdb_id(imdb_id, api_key):

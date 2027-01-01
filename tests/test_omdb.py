@@ -54,6 +54,8 @@ class ExtractAwardsTest(unittest.TestCase):
     def test_run_together_halves_are_split(self):
         self.assertEqual(extract_awards({"Awards": "Won 1 BAFTA Award5 wins & 3 nominations total"}),
                          "Won 1 BAFTA Award. 5 wins & 3 nominations total")
+        self.assertEqual(extract_awards({"Awards": "Won 2 BAFTA 5 wins & 16 nominations total"}),
+                         "Won 2 BAFTA. 5 wins & 16 nominations total")
 
     def test_no_awards(self):
         for record in ({}, {"Awards": "N/A"}, {"Awards": ""}, {"Awards": None}):
