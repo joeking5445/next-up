@@ -186,12 +186,13 @@ The nightly job builds the list of words. Until it has run once, the question do
 |---|---|
 | Strongest | Nearly everything you rated here is Loved or Liked, and you've rated several |
 | Like | You usually like these, or named them yourself as a reason |
-| Less so | Mixed ratings, and genres you marked "Not my genre" |
-| Barely explored | Your services have at least 10 titles, and you've rated two or fewer |
+| Less interested | Mixed ratings, genres you marked "Not my genre", and ones you tap "Not interested" on at least twice as often as you like them |
+| Could explore | Green. Your services have at least 10 titles, you've rated two or fewer, and you haven't been passing on them |
 
 - **Bigger circle:** you've rated more titles with that theme.
 - **Solid line:** the same titles of yours have both themes. **Dotted line:** you've hardly rated that theme, so the line shows what it's found with on your services.
 - **Tap a circle** to light up its connections and list its titles. Tap a title to say what you liked about it, and the web redraws with your answer.
+- **Tap a green circle** for three titles to start with: the ones critics and audiences both rate highest on your services. If a whole genre isn't for you, say so there. It moves to Less interested, and ranks at half its score from the next morning. **Bring it back** undoes that.
 
 A theme's ring comes from its average rating (loved 2, liked 1, meh -1, bailed -2, and reasons count extra), pulled toward zero when there are only a few titles. That's the same formula the ranking uses. If a ring is full, themes you've rated most, rare ones and ones you named go first. The web only exists on the live website, and reads your ratings each time you open it.
 

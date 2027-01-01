@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildWeb, farLinks, tasteWeb } from "../src/web.js";
+import { buildWeb, farLinks, starters, tasteWeb } from "../src/web.js";
 import { fakeD1 } from "./d1.js";
 
 const page = readFileSync(new URL("../../next_up/static/index.html", import.meta.url), "utf8");
@@ -50,6 +50,34 @@ test("a genre you turned down stays away, whatever you rated", () => {
   assert.deepEqual(web.themes.map((t) => [t.ring, t.turned_down]), [[2, true]]);
 });
 
+test("passing on a genre more often than you liked it moves it to less interested", () => {
+  const words = [word("genre:Romance"), word("kw:romcom"), word("genre:Western")];
+  const pass = { genres: "Romance", keywords: "" };
+  assert.equal(ringOf(buildWeb([], words, [], [pass]), "romance"), 3);
+  const web = buildWeb([title("liked", "Romance")], words, [], [pass, pass]);
+  assert.deepEqual(web.themes.map((t) => [t.label, t.ring, t.passes]), [["romance", 2, 2], ["western", 3, 0]]);
+  // Ten you liked outweigh a few you passed on.
+  assert.equal(ringOf(buildWeb(many(10, "loved", "Romance"), words, [], [pass, pass]), "romance"), 0);
+});
+
+test("starters are the best rated ones you haven't seen, saved or turned down", async () => {
+  const db = fakeD1();
+  const add = (sql) => db.sqlite.prepare(sql).run();
+  [["Seen", 99], ["Cartoon", 98], ["Best", 97], ["Passed", 96], ["Saved", 95], ["Good", 90], ["Fine", 80], ["Poor", 20], ["Unscored", null]].forEach(([name, score], n) => {
+    add(`INSERT INTO catalog (kind, tmdb_id, title, rt_score, rt_audience_score) VALUES ('movie', ${n}, '${name}', ${score}, ${score})`);
+    add(`INSERT INTO title_details (kind, tmdb_id, genres, keywords, fetched_at) VALUES ('movie', ${n}, '${name === "Cartoon" ? "Animation, " : ""}Western', '', 'now')`);
+    add(`INSERT INTO availability VALUES ('movie', ${n}, 'Netflix')`);
+  });
+  add("INSERT INTO ratings VALUES ('me', 'movie', 0, 'liked', 'now'), ('me', 'movie', 2, 'not_seen', 'now')");
+  add("INSERT INTO genre_dislikes VALUES ('me', 'Animation', 'now')");
+  add("INSERT INTO dismissals VALUES ('me', 'movie', 3, 'not_interested', NULL, 'now')");
+  add("INSERT INTO watchlist VALUES ('me', 'movie', 4, 'now')");
+  const { titles } = await starters(db, "genre:Western");
+  assert.deepEqual(titles.map((t) => t.title), ["Best", "Good", "Fine"]);
+  assert.match(titles[0].rt_scores, /critics 97%, RT audience 97%/);
+  await assert.rejects(starters(db, "kw:nope"), /Which theme/);
+});
+
 test("words that say nothing about taste never show", () => {
   assert.deepEqual(buildWeb(many(5, "loved", "Drama", "california"), [word("kw:california"), word("genre:Drama")]).themes, []);
 });
@@ -66,7 +94,7 @@ test("two names for the same titles make one circle", () => {
 
 test("when the closest ring is full, the rest move out one ring", () => {
   const rated = [...many(9, "loved", "War"), ...many(5, "loved", "Western")];
-  const web = buildWeb(rated, [word("genre:War"), word("genre:Western")], [], [1, 5, 5, 5]);
+  const web = buildWeb(rated, [word("genre:War"), word("genre:Western")], [], [], [1, 5, 5, 5]);
   assert.deepEqual([ringOf(web, "war"), ringOf(web, "western")], [0, 1]);
 });
 
