@@ -106,6 +106,8 @@ python -m next_up.app
 
 The app opens on **For you**: the top 10 titles on your services, each with a reason ("Because you loved Breaking Bad") and its scores. Filter to shows or movies. Rate a pick after watching it, and that rating feeds the same taste profile as the tap grid. The menu at the bottom has four pages:
 
+The sun or moon at the top of each page switches between light and dark. **Auto** follows your phone. The choice is saved on that device only.
+
 | Page | What it's for |
 |---|---|
 | **For you** | What fits you best right now, and Ask Next Up |
