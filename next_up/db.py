@@ -45,6 +45,7 @@ what lets phase 4 match your ratings to what's streaming.
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+from next_up.config import AWARDS_RECHECK_DAYS
 from next_up.seeds import VALID_RATINGS
 
 DEFAULT_PATH = "next_up.db"
@@ -87,6 +88,8 @@ CREATE TABLE IF NOT EXISTS catalog (
     scores_checked_at TEXT,
     rt_audience_score INTEGER,
     rt_checked_at TEXT,
+    awards TEXT,
+    awards_checked_at TEXT,
     PRIMARY KEY (kind, tmdb_id)
 );
 CREATE TABLE IF NOT EXISTS availability (
@@ -221,6 +224,8 @@ MIGRATIONS = [
     "ALTER TABLE title_details ADD COLUMN keywords TEXT",
     "ALTER TABLE catalog ADD COLUMN rt_audience_score INTEGER",
     "ALTER TABLE catalog ADD COLUMN rt_checked_at TEXT",
+    "ALTER TABLE catalog ADD COLUMN awards TEXT",
+    "ALTER TABLE catalog ADD COLUMN awards_checked_at TEXT",
 ]
 
 
@@ -381,24 +386,42 @@ def replace_departures(conn, departures):
     conn.commit()
 
 
-def titles_needing_scores(conn, limit):
-    """Titles on your services that haven't been looked up on OMDb yet."""
+def titles_needing_scores(conn, limit, recheck_days=AWARDS_RECHECK_DAYS):
+    """Titles whose scores and awards were never looked up on OMDb, or not lately.
+
+    Titles with no scores yet go first, then the ones in your picks and on
+    My list, because those are the ones you see.
+    """
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=recheck_days)).isoformat()
     rows = conn.execute(
         """SELECT c.kind, c.tmdb_id, c.imdb_id, c.title FROM catalog c
-           WHERE c.imdb_id IS NOT NULL AND c.scores_checked_at IS NULL
-             AND EXISTS (SELECT 1 FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id)
+           WHERE c.imdb_id IS NOT NULL AND (c.awards_checked_at IS NULL OR c.awards_checked_at < ?)
+             AND (EXISTS (SELECT 1 FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id)
+                  OR EXISTS (SELECT 1 FROM watchlist w WHERE w.kind = c.kind AND w.tmdb_id = c.tmdb_id))
+           ORDER BY c.scores_checked_at IS NOT NULL,
+                    NOT EXISTS (SELECT 1 FROM picks p WHERE p.kind = c.kind AND p.tmdb_id = c.tmdb_id)
+                    AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.kind = c.kind AND w.tmdb_id = c.tmdb_id),
+                    c.awards_checked_at, c.tmdb_id
            LIMIT ?""",
-        (limit,),
+        (cutoff, limit),
     )
     return [dict(row) for row in rows]
 
 
 def save_scores(conn, kind, tmdb_id, scores):
-    """Save scores as numbers from 0 to 100. Missing scores stay empty."""
+    """Save OMDb's scores, as numbers from 0 to 100, and its awards summary.
+
+    Something missing this time never erases what an earlier check found. A
+    critic score already there is kept, because MDBList's is the fresher one.
+    """
+    checked = now()
     conn.execute(
-        """UPDATE catalog SET imdb_score = ?, rt_score = ?, metacritic_score = ?, scores_checked_at = ?
+        """UPDATE catalog SET imdb_score = COALESCE(?, imdb_score), rt_score = COALESCE(rt_score, ?),
+                  metacritic_score = COALESCE(?, metacritic_score), awards = COALESCE(?, awards),
+                  scores_checked_at = ?, awards_checked_at = ?
            WHERE kind = ? AND tmdb_id = ?""",
-        (scores.get("imdb"), scores.get("rotten_tomatoes"), scores.get("metacritic"), now(), kind, tmdb_id),
+        (scores.get("imdb"), scores.get("rotten_tomatoes"), scores.get("metacritic"), scores.get("awards"),
+         checked, checked, kind, tmdb_id),
     )
     conn.commit()
 
@@ -511,7 +534,7 @@ def catalog_with_services(conn):
     """Every title on your services, with its scores, services and poster."""
     rows = conn.execute(
         """SELECT c.kind, c.tmdb_id, c.title, c.year, c.imdb_score, c.rt_score, c.rt_audience_score,
-                  c.rt_checked_at, c.metacritic_score,
+                  c.rt_checked_at, c.metacritic_score, c.awards,
                   GROUP_CONCAT(a.service, ', ') AS services, t.poster_url
            FROM catalog c
            JOIN availability a ON a.kind = c.kind AND a.tmdb_id = c.tmdb_id
@@ -626,7 +649,7 @@ def watchlist_items(conn, viewer="me"):
     rows = conn.execute(
         """SELECT w.kind, w.tmdb_id, t.title, t.year, t.poster_url,
                   c.kind IS NOT NULL AS in_catalog, c.imdb_score, c.rt_score, c.rt_audience_score,
-                  c.rt_checked_at, c.metacritic_score,
+                  c.rt_checked_at, c.metacritic_score, c.awards,
                   (SELECT GROUP_CONCAT(a.service, ', ') FROM availability a
                    WHERE a.kind = w.kind AND a.tmdb_id = w.tmdb_id) AS services,
                   (SELECT MIN(d.leaving_date) FROM departures d

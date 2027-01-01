@@ -6,7 +6,8 @@ What it does, in order:
 1. For each service in MY_SERVICES, saves its most popular titles.
 2. Saves what's new or coming soon on your services.
 3. Saves what may be leaving soon.
-4. Looks up scores on OMDb for titles that don't have them yet.
+4. Looks up scores and awards on OMDb for titles that don't have them yet,
+   and again now and then for new wins.
 5. Looks up both Rotten Tomatoes scores (critics and audience) on MDBList,
    if MDBLIST_API_KEY is set.
 
@@ -22,7 +23,7 @@ from next_up import db
 from next_up.config import (MY_SERVICES, REGION, RT_LOOKUPS_PER_SYNC, RT_RECHECK_DAYS, SCORE_LOOKUPS_PER_SYNC,
                             TITLES_PER_SERVICE)
 from next_up.mdblist import MdblistClient, MdblistStopped, MdblistUnavailable
-from next_up.omdb import extract_scores, fetch_by_imdb_id, to_number
+from next_up.omdb import extract_awards, extract_scores, fetch_by_imdb_id, to_number
 from next_up.watchmode import WatchmodeClient, parse_leaving, parse_list_titles, parse_releases
 
 
@@ -75,13 +76,21 @@ def look_up_rt_scores(conn, lookup, limit=RT_LOOKUPS_PER_SYNC, recheck_days=RT_R
 
 
 def omdb_scores(imdb_id, api_key):
-    """Scores for one title as numbers from 0 to 100."""
-    record = fetch_by_imdb_id(imdb_id, api_key)
+    """Scores for one title as numbers from 0 to 100, plus its awards summary."""
+    try:
+        record = fetch_by_imdb_id(imdb_id, api_key)
+    except urllib.error.HTTPError as error:
+        # The daily limit can arrive as a 401, the same as a wrong key. Only
+        # the message tells them apart, and the limit shouldn't fail the night.
+        if error.code == 401 and b"limit" in error.read().lower():
+            raise OmdbLimitReached() from None
+        raise
     if record.get("Response") == "False":
         if "limit" in (record.get("Error") or "").lower():
             raise OmdbLimitReached()
         return {}
-    return {name: to_number(value) for name, value in extract_scores(record).items()}
+    scores = {name: to_number(value) for name, value in extract_scores(record).items()}
+    return {**scores, "awards": extract_awards(record)}
 
 
 def run_sync(conn, watchmode, score_lookup, services=MY_SERVICES, region=REGION,
@@ -110,7 +119,7 @@ def run_sync(conn, watchmode, score_lookup, services=MY_SERVICES, region=REGION,
     db.replace_departures(conn, departures)
 
     needing = db.titles_needing_scores(conn, max_lookups)
-    log(f"Looking up scores for {len(needing)} titles...")
+    log(f"Looking up scores and awards for {len(needing)} titles...")
     looked_up = 0
     for title in needing:
         try:

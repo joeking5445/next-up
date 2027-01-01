@@ -1,9 +1,12 @@
 """Tests for the catalog sync, with fake Watchmode and OMDb. No internet."""
 
+import io
 import unittest
+import urllib.error
+from unittest import mock
 
 from next_up import db
-from next_up.sync import OmdbLimitReached, run_sync
+from next_up.sync import OmdbLimitReached, omdb_scores, run_sync
 from tests.fakes import FakeWatchmode, wm_title
 
 SERVICES = {"Netflix": 203, "Prime Video": 26}
@@ -88,9 +91,36 @@ class SyncTest(unittest.TestCase):
         self.assertEqual([a["title"] for a in result["arrivals"]], ["New Show"])
         self.assertEqual(tuple(self.conn.execute("SELECT title, service FROM departures").fetchone()), ("Old Movie", "Prime Video"))
 
+    def test_a_recheck_finds_new_awards_and_keeps_what_was_there(self):
+        self.sync()
+        self.conn.execute("UPDATE catalog SET rt_score = 95, awards_checked_at = '2020-01-01' WHERE tmdb_id = 1")
+        self.assertEqual(self.sync(lookup=lambda _: {"rotten_tomatoes": 91, "awards": "Won 2 Oscars. 9 wins total"})["scored"], 1)
+        row = self.conn.execute("SELECT imdb_score, rt_score, awards FROM catalog WHERE tmdb_id = 1").fetchone()
+        self.assertEqual(tuple(row), (80, 95, "Won 2 Oscars. 9 wins total"))
+
+    def test_titles_scored_before_awards_existed_are_checked_picks_first(self):
+        self.sync()
+        self.conn.execute("UPDATE catalog SET awards_checked_at = NULL")
+        self.conn.execute("""INSERT INTO picks (list, position, kind, tmdb_id, title, services, reason, scores, score)
+                             VALUES ('all', 0, 'movie', 3, 'Title 3', '', '', '', 1)""")
+        due = db.titles_needing_scores(self.conn, 10)
+        self.assertEqual([t["tmdb_id"] for t in due], [3, 1, 2])
+
     def test_sync_is_recorded(self):
         self.sync()
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM sync_runs").fetchone()[0], 1)
+
+
+class OmdbLimitTest(unittest.TestCase):
+    def refused(self, body):
+        error = urllib.error.HTTPError("https://x", 401, "Unauthorized", {}, io.BytesIO(body))
+        return mock.patch("next_up.sync.fetch_by_imdb_id", side_effect=error)
+
+    def test_a_limit_sent_as_401_is_a_limit_but_a_bad_key_is_not(self):
+        with self.refused(b'{"Error": "Request limit reached!"}'), self.assertRaises(OmdbLimitReached):
+            omdb_scores("tt1", "key")
+        with self.refused(b'{"Error": "Invalid API key!"}'), self.assertRaises(urllib.error.HTTPError):
+            omdb_scores("tt1", "key")
 
 
 if __name__ == "__main__":

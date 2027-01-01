@@ -20,7 +20,7 @@ from next_up import db
 from next_up.candidates import build_grid
 from next_up.config import PICKS_COUNT, QUICK_FILTERS
 from next_up.filters import ONE_OF_A_KIND, chips
-from next_up.picks import add_details, build_picks, rt_scores, score_label
+from next_up.picks import add_details, award_line, build_picks, rt_scores, score_label
 from next_up.tmdb import TmdbClient
 
 STATIC = Path(__file__).parent / "static"
@@ -131,6 +131,7 @@ class Handler(BaseHTTPRequestHandler):
                 # A title that was never in the catalog has never had its scores looked up.
                 item["scores"] = score_label(item) if item["in_catalog"] else None
                 item["rt_scores"] = rt_scores(item)
+                item["award"] = award_line(item)
             return self.send(200, {"items": items})
         if self.path == "/api/grid":
             try:
