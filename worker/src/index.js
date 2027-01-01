@@ -12,6 +12,8 @@
 //   POST /api/dismiss/undo  take that back
 //   GET/POST /api/reasons, POST /api/reasons/remove  what you liked about a title
 //   GET  /api/taste-web  the themes in your taste and the titles behind them
+//   GET  /api/taste-web/titles  where to start with a theme you could explore
+//   POST /api/genres/add, /api/genres/remove  turn a genre down, or take that back
 //   GET  /api/words    every word you can give as a reason
 //   GET/POST /api/watchlist, POST /api/watchlist/remove  My list
 // Everything sits behind a password (the APP_PASSWORD secret), except the
@@ -30,7 +32,7 @@ import {
   VIEWER, dismissTitle, filters, grid, picks, profile, reasonsFor, saveReasons, saveTitle, tasteWords,
   undoDismissal, watchlist,
 } from "./data.js";
-import { tasteWeb } from "./web.js";
+import { starters, tasteWeb } from "./web.js";
 import { handleMcp } from "./mcp.js";
 import { ask, validateQuestion } from "./ask.js";
 
@@ -94,6 +96,7 @@ export default {
       if (url.pathname === "/api/dismiss" && request.method === "POST") return dismiss(request, env.DB);
       if (url.pathname === "/api/dismiss/undo" && request.method === "POST") return undoDismiss(request, env.DB);
       if (url.pathname === "/api/taste-web") return json(await tasteWeb(env.DB));
+      if (url.pathname === "/api/taste-web/titles") return getStarters(url, env.DB);
       if (url.pathname === "/api/words") return json(await tasteWords(env.DB));
       if (url.pathname === "/api/reasons" && request.method === "GET") return getReasons(url, env.DB);
       if (url.pathname === "/api/reasons" && request.method === "POST") return setReasons(request, env.DB);
@@ -101,6 +104,7 @@ export default {
       if (url.pathname === "/api/watchlist" && request.method === "GET") return json(await watchlist(env.DB));
       if (url.pathname === "/api/watchlist" && request.method === "POST") return addToWatchlist(request, env.DB);
       if (url.pathname === "/api/watchlist/remove" && request.method === "POST") return removeFromWatchlist(request, env.DB);
+      if (url.pathname === "/api/genres/add" && request.method === "POST") return addGenre(request, env.DB);
       if (url.pathname === "/api/genres/remove" && request.method === "POST") return undoGenre(request, env.DB);
     } catch (error) {
       return json({ error: `Something went wrong: ${error.message}` }, 500);
@@ -171,6 +175,23 @@ async function undoDismiss(request, db) {
   try { item = await readBody(request, validateUndo); } catch (error) { return json({ error: error.message }, 400); }
   await undoDismissal(db, item);
   return json({ undone: true });
+}
+
+// Turn a genre down without needing a title to dismiss.
+async function addGenre(request, db) {
+  const { genre } = await request.json().catch(() => ({}));
+  const known = typeof genre === "string"
+    && await db.prepare("SELECT 1 FROM taste_words WHERE feature = ?").bind(`genre:${genre}`).first();
+  if (!known) return json({ error: "Which genre?" }, 400);
+  await db.prepare("INSERT OR IGNORE INTO genre_dislikes (viewer, genre, created_at) VALUES (?, ?, ?)")
+    .bind(VIEWER, genre, new Date().toISOString()).run();
+  return json({ added: true });
+}
+
+async function getStarters(url, db) {
+  try {
+    return json(await starters(db, url.searchParams.get("theme")));
+  } catch (error) { return json({ error: error.message }, 400); }
 }
 
 async function undoGenre(request, db) {

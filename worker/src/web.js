@@ -1,13 +1,14 @@
 // The taste web: you in the middle, and the themes in your taste on rings
 // around you. The closer a theme is, the more you like it. The farthest ring
-// is what your services have plenty of and you've hardly touched.
+// is what you could explore: plenty on your services that you've hardly
+// touched and haven't turned down.
 
-import { VIEWER } from "./data.js";
+import { VIEWER, titleCards } from "./data.js";
 
 // JOE'S CHANGE: the most circles on each ring, from closest to farthest. Try
-// [4, 4, 4, 4] for a calmer web. Above about 25 in all, labels get crowded on
+// [4, 4, 4, 4] for a calmer web. Above about 30 in all, labels get crowded on
 // a phone.
-export const MOST_PER_RING = [7, 8, 4, 6];
+export const MOST_PER_RING = [7, 9, 8, 7];
 
 // A theme's interest is its average rating, from -2 (bailed) to 2 (loved).
 // It's pulled toward 0 when there are few titles, so one lucky title can't
@@ -20,6 +21,9 @@ const REASON_BOOST = 2;
 // "Hardly touched": you rated two or fewer, out of at least this many. Two you
 // liked is a start, not a gap, so that goes by interest.
 const FEW_RATED = 2;
+// Tapping "Not interested" on one title says little about its genre. Doing it
+// this often, and twice as often as you liked one, says you're not into it.
+const FEW_PASSES = 2;
 const PLENTY = 10;
 const [CLOSEST, MIDDLE, LESS, UNEXPLORED] = [0, 1, 2, 3];
 
@@ -32,7 +36,7 @@ const FAMILIES = [
   ["genre:Documentary", "kw:sports documentary", "kw:music documentary", "kw:biography", "kw:true crime"],
   ["genre:Fantasy", "kw:dragon", "kw:wizard", "kw:magic", "kw:epic fantasy", "kw:sword and sorcery", "kw:fantasy world", "kw:fairy tale"],
   ["genre:Adventure", "kw:survival", "kw:road trip", "kw:treasure hunt", "kw:pirate"],
-  ["genre:Action", "kw:martial arts", "kw:samurai", "kw:spy", "kw:james bond", "kw:hitman"],
+  ["genre:Action", "kw:martial arts", "kw:samurai", "kw:spy", "kw:james bond"],
   ["kw:superhero", "kw:vigilante", "kw:supervillain"],
   ["genre:War", "genre:History", "kw:world war ii", "kw:world war i", "kw:period drama", "kw:historical fiction"],
   ["genre:Science Fiction", "kw:space opera", "kw:space travel", "kw:time travel", "kw:dystopia", "kw:post-apocalyptic future",
@@ -45,9 +49,9 @@ const FAMILIES = [
   ["genre:Romance", "kw:romcom"],
   ["genre:Music", "kw:musical"],
   ["genre:Animation", "kw:anime", "kw:adult animation"],
-  ["genre:Family", "genre:Kids", "kw:christmas"],
+  ["genre:Family", "kw:christmas"],
   ["kw:coming of age", "kw:high school"],
-  ["genre:Western"], ["kw:medical drama"], ["kw:food"],
+  ["genre:Western"], ["genre:Talk"], ["kw:medical drama"], ["kw:food"],
 ];
 const FAMILY = new Map(FAMILIES.flatMap((features, family) => features.map((feature) => [feature, family])));
 const MOST_PER_FAMILY = 2;
@@ -73,8 +77,9 @@ function themesOf(title) {
 
 // rated: rated titles, each with genres and keywords as text and reasons as a
 // list. words: the known words, with how many titles on your services have
-// each. turnedDown: genres you marked "Not my genre".
-export function buildWeb(rated, words, turnedDown = [], mostPerRing = MOST_PER_RING) {
+// each. turnedDown: genres you marked "Not my genre". passed: titles you tapped
+// "Not interested" on, with genres and keywords.
+export function buildWeb(rated, words, turnedDown = [], passed = [], mostPerRing = MOST_PER_RING) {
   const available = new Map(words.map((word) => [word.feature, word.titles]));
   const themes = new Map([...FAMILY.keys()].map((feature) => [feature, emptyTheme(feature)]));
   rated.forEach((title, index) => {
@@ -96,9 +101,12 @@ export function buildWeb(rated, words, turnedDown = [], mostPerRing = MOST_PER_R
     }
   });
 
+  for (const title of passed) for (const feature of themesOf(title)) if (themes.has(feature)) themes.get(feature).passes += 1;
+
   const no = new Set(turnedDown.map((genre) => `genre:${genre}`));
   for (const theme of themes.values()) {
     theme.available = available.get(theme.feature) || 0;
+    theme.liked = theme.titles.filter((index) => isLiked(rated[index])).length;
     theme.turnedDown = no.has(theme.feature);
     theme.interest = theme.points / (theme.count + SMOOTHING);
     theme.ring = ringOf(theme);
@@ -108,18 +116,25 @@ export function buildWeb(rated, words, turnedDown = [], mostPerRing = MOST_PER_R
   mostPerRing.forEach((most, ring) => {
     const order = [...themes.values()].filter((theme) => theme.ring === ring)
       .sort((a, b) => b.turnedDown - a.turnedDown || weightOf(b) - weightOf(a) || a.feature.localeCompare(b.feature));
-    for (const theme of order) {
-      const family = FAMILY.get(theme.feature);
-      const near = chosen.filter((other) => family !== undefined && FAMILY.get(other.feature) === family
-        && (ring === UNEXPLORED) === (other.ring === UNEXPLORED));
-      const full = near.length >= (ring === UNEXPLORED ? 1 : MOST_PER_FAMILY);
+    const familyOf = (theme) => FAMILY.get(theme.feature);
+    const inFamily = (theme) => chosen.filter((other) => familyOf(theme) !== undefined && familyOf(other) === familyOf(theme)
+      && (ring === UNEXPLORED) === (other.ring === UNEXPLORED)).length;
+    const room = () => chosen.filter((other) => other.ring === ring).length < most;
+    const take = (theme, mostInFamily, strict = false) => {
+      if (chosen.includes(theme) || !room()) return;
       // What you named yourself, or turned down, isn't squeezed out by family.
-      if (full && !theme.said && !theme.turnedDown) continue;
-      if (ring !== UNEXPLORED && chosen.some((other) => sameTheme(theme, other))) continue;
-      if (chosen.filter((other) => other.ring === ring).length < most) chosen.push(theme);
-      // No room left closest to you: it's still something you like.
-      else if (ring === CLOSEST) theme.ring = MIDDLE;
-    }
+      if (inFamily(theme) >= mostInFamily && (strict || (!theme.said && !theme.turnedDown))) return;
+      // Don't suggest romcoms to someone who passes on romance.
+      if (ring === UNEXPLORED && chosen.some((other) => other.ring === LESS && familyOf(other) === familyOf(theme))) return;
+      if (ring !== UNEXPLORED && chosen.some((other) => sameTheme(theme, other))) return;
+      chosen.push(theme);
+    };
+    // On the two far rings, families with no circle yet go first, so the web
+    // covers as many common genres as it can.
+    if (ring >= LESS) order.filter((theme) => familyOf(theme) !== undefined).forEach((theme) => take(theme, 1, true));
+    if (ring !== UNEXPLORED) order.forEach((theme) => take(theme, MOST_PER_FAMILY));
+    // No room left closest to you: it's still something you like.
+    if (ring === CLOSEST) order.filter((theme) => !chosen.includes(theme)).forEach((theme) => { theme.ring = MIDDLE; });
   });
 
   // Send only the titles the web uses, and point each theme at them.
@@ -127,7 +142,7 @@ export function buildWeb(rated, words, turnedDown = [], mostPerRing = MOST_PER_R
   return {
     themes: chosen.map((theme) => ({
       feature: theme.feature, label: labelOf(theme.feature), ring: theme.ring, said: theme.said,
-      turned_down: theme.turnedDown, available: theme.available, titles: theme.titles.map((index) => used.indexOf(index)),
+      turned_down: theme.turnedDown, passes: theme.passes, available: theme.available, titles: theme.titles.map((index) => used.indexOf(index)),
     })),
     titles: used.map((index) => {
       const { kind, tmdb_id, title, year, rating } = rated[index];
@@ -138,28 +153,32 @@ export function buildWeb(rated, words, turnedDown = [], mostPerRing = MOST_PER_R
 }
 
 function emptyTheme(feature) {
-  return { feature, points: 0, count: 0, said: false, titles: [] };
+  return { feature, points: 0, count: 0, said: false, passes: 0, titles: [] };
 }
 
 // Which ring a theme belongs on, or null for nowhere.
 function ringOf(theme) {
   // You said so yourself, so it's never close, whatever your ratings say.
   if (theme.turnedDown) return LESS;
+  if (!theme.said && theme.passes >= FEW_PASSES && theme.passes >= 2 * theme.liked) return LESS;
   const few = theme.titles.length < FEW_RATED || (theme.titles.length === FEW_RATED && theme.interest < INTERESTED);
   if (few && !theme.said) return theme.available >= PLENTY ? UNEXPLORED : null;
   if (theme.interest >= STRONG && theme.titles.length > FEW_RATED) return CLOSEST;
   return theme.interest >= INTERESTED || theme.said ? MIDDLE : LESS;
 }
 
-// Who gets a place when a ring is full: on the last ring, what your services
-// have most of. Elsewhere, what you've rated most, favoring rarer themes, so
+// Who gets a place when a ring is full. On the last ring: whole genres, then
+// what your services have most of. On the one before it: what you passed on or
+// rated down most. Closer in: what you've rated most, favoring rarer themes, so
 // "war" isn't pushed out by "comedy".
 function weightOf(theme) {
-  if (theme.ring === UNEXPLORED) return theme.available;
+  if (theme.ring === UNEXPLORED) return theme.available + (theme.feature.startsWith("genre:") ? 1000 : 0);
+  if (theme.ring === LESS) return theme.titles.length - theme.liked + theme.passes;
   return theme.titles.length / (theme.available + PLENTY) ** 0.7 * (theme.said ? SAID_BONUS : 1);
 }
 
 function sameTheme(a, b) {
+  if (!a.titles.length || !b.titles.length) return false;
   const shared = a.titles.filter((index) => b.titles.includes(index)).length;
   return shared / (a.titles.length + b.titles.length - shared || 1) >= SAME_THEME;
 }
@@ -197,11 +216,16 @@ export function farLinks(themes, rows) {
   });
 }
 
+async function rowsOf(db, sql, ...values) {
+  const query = db.prepare(sql);
+  return (await (values.length ? query.bind(...values) : query).all()).results;
+}
+
+// True for titles with a theme, given its name between commas: ",heist,".
+const HAS_THEME = "instr(lower(',' || replace(coalesce(td.genres, '') || ',' || coalesce(td.keywords, ''), ', ', ',') || ','), ?) > 0";
+
 export async function tasteWeb(db) {
-  const all = async (sql, ...values) => {
-    const query = db.prepare(sql);
-    return (await (values.length ? query.bind(...values) : query).all()).results;
-  };
+  const all = (sql, ...values) => rowsOf(db, sql, ...values);
   const rated = await all(
     `SELECT r.kind, r.tmdb_id, r.rating, t.title, t.year, td.genres, td.keywords
      FROM ratings r JOIN titles t ON t.kind = r.kind AND t.tmdb_id = r.tmdb_id
@@ -212,13 +236,16 @@ export async function tasteWeb(db) {
   const reasons = await all("SELECT kind, tmdb_id, feature FROM rating_reasons WHERE viewer = ?", VIEWER);
   const words = await all("SELECT feature, titles FROM taste_words");
   const turnedDown = await all("SELECT genre FROM genre_dislikes WHERE viewer = ?", VIEWER);
+  const passed = await all(
+    `SELECT td.genres, td.keywords FROM dismissals d JOIN title_details td ON td.kind = d.kind AND td.tmdb_id = d.tmdb_id
+     WHERE d.viewer = ? AND d.reason != 'not_tonight'`, VIEWER);
   const byTitle = new Map();
   for (const { kind, tmdb_id, feature } of reasons) {
     const key = kind + tmdb_id;
     byTitle.set(key, [...(byTitle.get(key) || []), feature]);
   }
   const web = buildWeb(rated.map((title) => ({ ...title, reasons: byTitle.get(title.kind + title.tmdb_id) || [] })),
-    words, turnedDown.map((row) => row.genre));
+    words, turnedDown.map((row) => row.genre), passed);
 
   const far = web.themes.filter((theme) => theme.ring === UNEXPLORED);
   if (far.length) {
@@ -226,9 +253,29 @@ export async function tasteWeb(db) {
     // to read all of them.
     const rows = await all(
       `SELECT td.genres, td.keywords FROM catalog c JOIN title_details td ON td.kind = c.kind AND td.tmdb_id = c.tmdb_id
-       WHERE ${far.map(() => "instr(lower(',' || replace(coalesce(td.genres, '') || ',' || coalesce(td.keywords, ''), ', ', ',') || ','), ?) > 0").join(" OR ")}`,
+       WHERE ${far.map(() => HAS_THEME).join(" OR ")}`,
       ...far.map((theme) => `,${theme.label},`));
     web.links.push(...farLinks(web.themes, rows));
   }
   return web;
+}
+
+// Where to start with a theme you've hardly touched: the titles on your
+// services that critics and audiences both rate highest. Leaves out what you've
+// seen, saved or dismissed, and genres you turned down.
+const STARTERS = 3;
+export async function starters(db, feature) {
+  if (!FAMILY.has(feature)) throw new Error("Which theme?");
+  const rows = await rowsOf(db,
+    `SELECT c.kind, c.tmdb_id, td.genres FROM catalog c JOIN title_details td ON td.kind = c.kind AND td.tmdb_id = c.tmdb_id
+     WHERE ${HAS_THEME} AND c.rt_score IS NOT NULL AND c.rt_audience_score IS NOT NULL
+       AND EXISTS (SELECT 1 FROM availability a WHERE a.kind = c.kind AND a.tmdb_id = c.tmdb_id)
+       AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.viewer = ? AND r.kind = c.kind AND r.tmdb_id = c.tmdb_id AND r.rating != 'not_seen')
+       AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.viewer = ? AND d.kind = c.kind AND d.tmdb_id = c.tmdb_id)
+       AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.viewer = ? AND w.kind = c.kind AND w.tmdb_id = c.tmdb_id)
+     ORDER BY c.rt_score + c.rt_audience_score DESC, c.imdb_score DESC, c.tmdb_id LIMIT 60`,
+    `,${labelOf(feature)},`, VIEWER, VIEWER, VIEWER);
+  const no = new Set((await rowsOf(db, "SELECT genre FROM genre_dislikes WHERE viewer = ?", VIEWER)).map((row) => row.genre));
+  const best = rows.filter((row) => !split(row.genres).some((genre) => no.has(genre))).slice(0, STARTERS);
+  return { titles: await titleCards(db, best) };
 }

@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-title" content="Next Up">
 <meta name="theme-color" content="#2563eb">
 <style>
-  :root { --bg: #fafaf9; --card: #fff; --text: #1c1917; --muted: #78716c; --line: #e7e5e4; --accent: #2563eb; --accent-bg: #eff6ff; }
+  :root { --bg: #fafaf9; --card: #fff; --text: #1c1917; --muted: #78716c; --line: #e7e5e4; --accent: #2563eb; --accent-bg: #eff6ff; --explore: #047857; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #1c1917; --card: #292524; --text: #f5f5f4; --muted: #a8a29e; --line: #44403c; --accent: #60a5fa; --accent-bg: #1e3a5f; }
+    :root { --bg: #1c1917; --card: #292524; --text: #f5f5f4; --muted: #a8a29e; --line: #44403c; --accent: #60a5fa; --accent-bg: #1e3a5f; --explore: #34d399; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
@@ -90,7 +90,7 @@
   .web { display: block; width: 100%; max-width: 520px; margin: 0 auto 12px; }
   .web .band { fill: var(--accent); fill-opacity: 0.07; }
   .web line { stroke: var(--accent); stroke-linecap: round; opacity: 0.3; }
-  .web line.far { stroke: var(--muted); stroke-dasharray: 2 4; }
+  .web line.far { stroke: var(--explore); stroke-dasharray: 2 4; }
   .web line.lit { opacity: 0.9; }
   .web line.dim { opacity: 0.08; }
   .web text { fill: var(--text); font-size: 12px; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
@@ -100,7 +100,9 @@
   .web .dot { fill: var(--accent); stroke: var(--accent); stroke-width: 1.5; }
   .web .ring1 .dot { fill-opacity: 0.5; }
   .web .ring2 .dot { fill: var(--muted); stroke: var(--muted); fill-opacity: 0.5; }
-  .web .ring3 .dot { fill: none; stroke: var(--muted); }
+  .web .ring3 .dot { fill: none; stroke: var(--explore); stroke-width: 2; }
+  .web .ring3 .plus { stroke: var(--explore); stroke-width: 2; opacity: 1; }
+  .web .ring-name.explore { fill: var(--explore); }
   .web .theme.faded { opacity: 0.35; }
   .web .halo { fill: none; stroke: none; }
   .web .theme.picked .halo, .web .theme:focus-visible .halo { stroke: var(--text); stroke-width: 2; }
@@ -957,8 +959,8 @@
   const RINGS = [
     { name: "Strongest", rx: 62, ry: 82, edgeX: 82, edgeY: 112 },
     { name: "Like", rx: 102, ry: 142, edgeX: 120, edgeY: 170 },
-    { name: "Less so", rx: 136, ry: 197, edgeX: 150, edgeY: 222 },
-    { name: "Barely explored", rx: 160, ry: 247, edgeX: 178, edgeY: 274 },
+    { name: "Less interested", rx: 136, ry: 197, edgeX: 150, edgeY: 222 },
+    { name: "Could explore", rx: 160, ry: 247, edgeX: 178, edgeY: 274 },
   ];
 
   // Where a theme lands at this angle, and the box its circle and name fill.
@@ -1074,7 +1076,7 @@
       subhead.textContent = "Not enough to draw yet. Rate a few more titles as Loved or Liked. New ones join after the nightly update.";
       return;
     }
-    subhead.textContent = "The closer to you, the more you like it. Bigger circles have more of your titles, and lines join themes that go together.";
+    subhead.textContent = "The closer to you, the more you like it. Bigger circles have more of your titles, and lines join themes that go together. Green ones are yours to explore.";
     const detail = el("div", { class: "web-detail", "aria-live": "polite" });
     page.append(drawWeb(web, picked, detail), detail);
   }
@@ -1083,7 +1085,7 @@
     const most = Math.max(1, ...themes.map(t => t.titles.length));
     themes.forEach(theme => {
       // Square root, so a theme with twice the titles has twice the area.
-      theme.size = Math.max(6, 15 * Math.sqrt(theme.titles.length / most));
+      theme.size = theme.ring === 3 ? 8 : Math.max(6, 15 * Math.sqrt(theme.titles.length / most));
       theme.lines = twoLines(theme.label);
     });
     // Drawing every link makes a tangle, so each theme gets its strongest one.
@@ -1107,7 +1109,7 @@
       drawing.append(line);
     });
     drawing.append(svg("circle", { class: "you", cx: X, cy: Y, r: 20 }), svg("text", { class: "you-label", x: X, y: Y + 4 }, "You"));
-    RINGS.forEach(ring => drawing.append(svg("text", { class: "ring-name", x: X, y: Y - ring.edgeY + 12 }, ring.name)));
+    RINGS.forEach(ring => drawing.append(svg("text", { class: "ring-name" + (ring === RINGS[3] ? " explore" : ""), x: X, y: Y - ring.edgeY + 12 }, ring.name)));
 
     const nodes = themes.map((theme, index) => {
       const { x, y, textX } = spots[index];
@@ -1118,6 +1120,7 @@
       // The see-through circle makes small ones easy to tap.
       node.append(svg("circle", { cx: x, cy: y, r: 20, fill: "transparent" }), svg("circle", { class: "halo", cx: x, cy: y, r: theme.size + 3.5 }),
         svg("circle", { class: "dot", cx: x, cy: y, r: theme.size }));
+      if (theme.ring === 3) node.append(svg("line", { class: "plus", x1: x - 3.5, y1: y, x2: x + 3.5, y2: y }), svg("line", { class: "plus", x1: x, y1: y - 3.5, x2: x, y2: y + 3.5 }));
       theme.lines.forEach((line, i) => node.append(svg("text", { x: textX, y: y + theme.size + 13 + i * 13 }, line)));
       node.onclick = () => choose(index);
       node.onkeydown = event => {
@@ -1154,9 +1157,13 @@
       if (theme.turned_down) where.push("You turned this genre down, so it's kept away from you.");
       if (theme.said) where.push("You said you like this.");
       if (yours.length) where.push(`You loved ${loved} and liked ${liked} of the ${yours.length} you rated.`);
+      if (theme.ring === 2 && theme.passes > 1) where.push(`You passed on ${theme.passes} of these.`);
       if (theme.ring === 3) where.push(`There are ${theme.available} on your services${yours.length ? "" : ", and you haven't rated one"}.`);
       if (friends.length) where.push(`Goes with ${friends.slice(0, 3).join(", ")}.`);
       detail.replaceChildren(el("h2", {}, theme.label), el("p", { class: "muted", style: "margin:0" }, where.join(" ")));
+      const genre = theme.feature.startsWith("genre:") ? theme.feature.slice("genre:".length) : "";
+      if (theme.turned_down) detail.append(genreButton("Bring it back", "remove", genre, theme));
+      if (theme.ring === 3) showStarters(theme, genre);
       if (!yours.length) return;
       const chips = el("div", { class: "chips" });
       yours.forEach(title => {
@@ -1171,6 +1178,40 @@
       });
       if (loved + liked) detail.append(el("p", { class: "muted", style: "margin:10px 0 0" }, "Tap a title to say what you liked about it:"));
       detail.append(chips);
+    }
+
+    // Turns a genre down, or takes that back, then draws the web again.
+    function genreButton(label, action, genre, theme) {
+      const button = el("button", { class: "ghost", type: "button", style: "margin-top:10px" }, label);
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          await post(`/api/genres/${action}`, { genre });
+        } catch (error) {
+          errorBox.textContent = error.message;
+          button.disabled = false;
+          return;
+        }
+        showWeb(theme.feature);
+      };
+      return button;
+    }
+
+    // Three good titles to start with, and a way to say "not for me".
+    async function showStarters(theme, genre) {
+      const box = el("div", { style: "margin-top:12px" });
+      detail.append(box);
+      let body;
+      try {
+        body = await api(`/api/taste-web/titles?theme=${encodeURIComponent(theme.feature)}`);
+      } catch (error) {
+        errorBox.textContent = error.message;
+        return;
+      }
+      if (body.titles.length) box.append(el("p", { class: "muted", style: "margin:0 0 8px" }, "Good places to start:"));
+      body.titles.forEach((title, i) => box.append(pickCard(title, i + 1)));
+      if (genre) box.append(genreButton(`${genre} isn't for me`, "add", genre, theme),
+        el("p", { class: "muted", style: "margin:6px 0 0" }, "Moves it to Less interested, and it ranks lower in your picks from tomorrow."));
     }
 
     // Start with the whole web lit, unless you're coming back to one circle.
