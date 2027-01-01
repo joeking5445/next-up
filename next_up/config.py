@@ -16,6 +16,16 @@ MY_SERVICES = {
     "Prime Video": 26,
 }
 
+# TMDB's ids for the same services, used to check where a One of a kind title
+# streams. Some services have a second id for their plan with ads.
+PROVIDER_IDS = {
+    "HBO Max": [1899],
+    "Apple TV": [350],
+    "Netflix": [8, 1796],
+    "Peacock": [386, 387],
+    "Prime Video": [9, 2100],
+}
+
 # How many titles the tap grid shows in each round.
 GRID_SIZE = 24
 
@@ -64,7 +74,7 @@ PICKS_STORED = 50
 PICKS_STORED_ALL = 150
 GRID_QUEUE_SIZE = 96
 
-# YOUR CHANGE (phase 5c): the quick filter chips on Tonight's picks.
+# YOUR CHANGE (phase 5c): the quick filter chips on the For you page.
 # Each chip matches a title if it has one of the genres, or a TMDB keyword
 # containing one of the words. "exclude" genres knock a title out, which is
 # how "Feel-good" skips crime and horror. To add a chip, copy one, give it a

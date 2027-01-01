@@ -4,6 +4,7 @@
 // and answers the same four questions, reading from the D1 database that
 // the nightly job fills:
 //   GET  /api/picks    tonight's picks, minus anything you've rated since
+//   GET  /api/surprises  titles just outside your usual taste, different each time
 //   GET  /api/filters  the quick filter chips
 //   GET  /api/grid     the next tap-grid titles, minus anything answered
 //   GET  /api/profile  your rating counts and the titles steering picks
@@ -12,6 +13,9 @@
 //   POST /api/dismiss  "not interested" or "not tonight" on a pick
 //   POST /api/dismiss/undo  take that back
 //   GET/POST /api/reasons, POST /api/reasons/remove  what you liked about a title
+//   GET  /api/taste-web  the themes in your taste and the titles behind them
+//   GET  /api/taste-web/titles  where to start with a theme you could explore
+//   POST /api/genres/add, /api/genres/remove  turn a genre down, or take that back
 //   GET  /api/words    every word you can give as a reason
 //   GET/POST /api/watchlist, POST /api/watchlist/remove  My list
 // Everything sits behind a password (the APP_PASSWORD secret), except the
@@ -27,9 +31,10 @@ import {
   validateKey, validateRatingUndo, validateReasons, validateUndo,
 } from "./logic.js";
 import {
-  VIEWER, beforeRating, dismissTitle, filters, grid, picks, profile, reasonsFor, saveReasons, saveTitle, tasteWords,
-  undoDismissal, undoRating, watchlist,
+  PICKS_SHOWN, VIEWER, beforeRating, dismissTitle, filters, grid, picks, profile, reasonsFor, saveReasons, saveTitle,
+  surprises, tasteWords, undoDismissal, undoRating, watchlist,
 } from "./data.js";
+import { starters, tasteWeb } from "./web.js";
 import { handleMcp } from "./mcp.js";
 import { ask, validateQuestion } from "./ask.js";
 
@@ -85,6 +90,10 @@ export default {
       if (url.pathname === "/api/picks") {
         return json(await picks(env.DB, url.searchParams.get("kind"), url.searchParams.get("filter")));
       }
+      if (url.pathname === "/api/surprises") {
+        const kind = url.searchParams.get("kind");
+        return json({ picks: await surprises(env.DB, kind === "tv" || kind === "movie" ? kind : null, PICKS_SHOWN) });
+      }
       if (url.pathname === "/api/filters") return json(await filters(env.DB));
       if (url.pathname === "/api/ask" && request.method === "POST") return askNextUp(request, env);
       if (url.pathname === "/api/grid") return json(await grid(env.DB));
@@ -93,6 +102,8 @@ export default {
       if (url.pathname === "/api/ratings/undo" && request.method === "POST") return takeBackRating(request, env.DB);
       if (url.pathname === "/api/dismiss" && request.method === "POST") return dismiss(request, env.DB);
       if (url.pathname === "/api/dismiss/undo" && request.method === "POST") return undoDismiss(request, env.DB);
+      if (url.pathname === "/api/taste-web") return json(await tasteWeb(env.DB));
+      if (url.pathname === "/api/taste-web/titles") return getStarters(url, env.DB);
       if (url.pathname === "/api/words") return json(await tasteWords(env.DB));
       if (url.pathname === "/api/reasons" && request.method === "GET") return getReasons(url, env.DB);
       if (url.pathname === "/api/reasons" && request.method === "POST") return setReasons(request, env.DB);
@@ -100,6 +111,7 @@ export default {
       if (url.pathname === "/api/watchlist" && request.method === "GET") return json(await watchlist(env.DB));
       if (url.pathname === "/api/watchlist" && request.method === "POST") return addToWatchlist(request, env.DB);
       if (url.pathname === "/api/watchlist/remove" && request.method === "POST") return removeFromWatchlist(request, env.DB);
+      if (url.pathname === "/api/genres/add" && request.method === "POST") return addGenre(request, env.DB);
       if (url.pathname === "/api/genres/remove" && request.method === "POST") return undoGenre(request, env.DB);
     } catch (error) {
       return json({ error: `Something went wrong: ${error.message}` }, 500);
@@ -181,6 +193,23 @@ async function undoDismiss(request, db) {
   return json({ undone: true });
 }
 
+// Turn a genre down without needing a title to dismiss.
+async function addGenre(request, db) {
+  const { genre } = await request.json().catch(() => ({}));
+  const known = typeof genre === "string"
+    && await db.prepare("SELECT 1 FROM taste_words WHERE feature = ?").bind(`genre:${genre}`).first();
+  if (!known) return json({ error: "Which genre?" }, 400);
+  await db.prepare("INSERT OR IGNORE INTO genre_dislikes (viewer, genre, created_at) VALUES (?, ?, ?)")
+    .bind(VIEWER, genre, new Date().toISOString()).run();
+  return json({ added: true });
+}
+
+async function getStarters(url, db) {
+  try {
+    return json(await starters(db, url.searchParams.get("theme")));
+  } catch (error) { return json({ error: error.message }, 400); }
+}
+
 async function undoGenre(request, db) {
   const body = await request.json().catch(() => ({}));
   if (typeof body.genre !== "string" || !body.genre) return json({ error: "Which genre?" }, 400);
@@ -257,7 +286,7 @@ function loginPage(error = "") {
   .error { color: #dc2626; }
 </style></head>
 <body><form method="post" action="/login">
-  <h1>Next Up</h1><p>What to watch tonight.</p>${message}
+  <h1>Next Up</h1><p>What to watch next.</p>${message}
   <input type="password" name="password" placeholder="Password" autocomplete="current-password" autofocus required>
   <button type="submit">Sign in</button>
 </form></body></html>`);

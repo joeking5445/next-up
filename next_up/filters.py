@@ -11,6 +11,9 @@ import re
 
 from next_up.config import QUICK_FILTERS
 
+# This chip's titles are chosen by hand, in one_of_a_kind.py, not by a rule.
+ONE_OF_A_KIND = "one_of_a_kind"
+
 
 def split(text):
     return [part.strip() for part in (text or "").split(",") if part.strip()]
@@ -36,4 +39,5 @@ def filter_list(key):
 
 
 def chips(filters=QUICK_FILTERS):
-    return [{"key": key, "label": rule["label"]} for key, rule in filters.items()]
+    return [{"key": ONE_OF_A_KIND, "label": "One of a kind"},
+            *({"key": key, "label": rule["label"]} for key, rule in filters.items())]

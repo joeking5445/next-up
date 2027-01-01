@@ -4,6 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { surprises } from "../src/data.js";
 import { runTool } from "../src/mcp.js";
 import { fakeD1 } from "./d1.js";
 
@@ -66,6 +67,17 @@ test("surprises come only from taste ranks 50 to 150, loved by critics, never ra
     assert.match(s.scores, /RT critics 95%/);
     assert.notEqual(s.title, "T52", "already rated");
   }
+});
+
+test("surprise cards for the Explore page have both Rotten Tomatoes scores, and can be movies only", async () => {
+  const db = fakeD1();
+  for (const [id, kind] of [[1, "movie"], [2, "tv"]]) {
+    db.sqlite.exec(`INSERT INTO catalog (kind, tmdb_id, title, rt_score, rt_audience_score) VALUES ('${kind}', ${id}, 'T${id}', 95, 88);
+      INSERT INTO picks (list, position, kind, tmdb_id, title, score) VALUES ('all', ${60 + id}, '${kind}', ${id}, 'T${id}', 1)`);
+  }
+  const movies = await surprises(db, "movie", 10);
+  assert.deepEqual(movies.map((s) => [s.title, s.rt_scores]), [["T1", "RT critics 95%, RT audience 88%"]]);
+  assert.equal((await surprises(db, null, 10)).length, 2);
 });
 
 test("search leaves out titles saved to My list, but get_my_list still shows them", async () => {

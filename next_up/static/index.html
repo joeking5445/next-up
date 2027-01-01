@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Next Up</title>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="/icon-192.png">
@@ -10,16 +10,19 @@
 <meta name="apple-mobile-web-app-title" content="Next Up">
 <meta name="theme-color" content="#2563eb">
 <style>
-  :root { --bg: #fafaf9; --card: #fff; --text: #1c1917; --muted: #78716c; --line: #e7e5e4; --accent: #2563eb; --accent-bg: #eff6ff; }
+  :root { --bg: #fafaf9; --card: #fff; --text: #1c1917; --muted: #78716c; --line: #e7e5e4; --accent: #2563eb; --accent-bg: #eff6ff; --explore: #047857; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #1c1917; --card: #292524; --text: #f5f5f4; --muted: #a8a29e; --line: #44403c; --accent: #60a5fa; --accent-bg: #1e3a5f; }
+    :root { --bg: #1c1917; --card: #292524; --text: #f5f5f4; --muted: #a8a29e; --line: #44403c; --accent: #60a5fa; --accent-bg: #1e3a5f; --explore: #34d399; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-  main { max-width: 960px; margin: 0 auto; padding: 16px 16px 48px; }
-  nav { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
-  nav button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 4px; margin-right: 12px; font: inherit; font-size: 16px; color: var(--muted); cursor: pointer; }
-  nav button.on { color: var(--text); border-bottom-color: var(--accent); }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px calc(96px + env(safe-area-inset-bottom)); }
+  /* The menu stays at the bottom of the screen. The safe-area part keeps it
+     clear of the iPhone's home bar. */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding: 0 8px env(safe-area-inset-bottom); }
+  nav button { flex: 1; max-width: 160px; min-height: 58px; background: none; border: 0; padding: 7px 0 6px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  nav button.on { color: var(--accent); font-weight: 600; }
+  nav svg { display: block; width: 24px; height: 24px; margin: 0 auto 4px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
   .muted { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
@@ -62,8 +65,10 @@
   .link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
   .link:hover { text-decoration: underline; }
   .clickable { cursor: pointer; }
+  .pick .special { border-left: 3px solid var(--accent); padding: 2px 0 2px 10px; margin: 8px 0; line-height: 1.45; }
+  .special b { display: block; font-size: 12px; font-weight: 600; color: var(--accent); }
   .sheet { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
-  .sheet-panel { background: var(--card); width: 100%; max-width: 640px; max-height: 85vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px 20px 24px; }
+  .sheet-panel { background: var(--card); width: 100%; max-width: 640px; max-height: 85vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px 20px calc(24px + env(safe-area-inset-bottom)); }
   .sheet-grip { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
   .sheet-panel h2 { margin: 0; font-size: 20px; font-weight: 600; }
   .sheet-panel .about { font-size: 15px; line-height: 1.55; }
@@ -87,23 +92,62 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes pulse { 50% { opacity: 0.45; } }
   @media (prefers-reduced-motion: reduce) { .spinner, .skeleton .block { animation: none; } }
+  .web { display: block; width: 100%; max-width: 520px; margin: 0 auto 12px; }
+  .web .band { fill: var(--accent); fill-opacity: 0.07; }
+  .web line { stroke: var(--accent); stroke-linecap: round; opacity: 0.3; }
+  .web line.far { stroke: var(--explore); stroke-dasharray: 2 4; }
+  .web line.lit { opacity: 0.9; }
+  .web line.dim { opacity: 0.08; }
+  .web text { fill: var(--text); font-size: 12px; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+  .web .ring-name { fill: var(--muted); font-size: 10.5px; font-weight: 600; }
+  .web .theme { cursor: pointer; outline: none; }
+  .web .backing { fill: var(--bg); }
+  .web .dot { fill: var(--accent); stroke: var(--accent); stroke-width: 1.5; }
+  .web .ring1 .dot { fill-opacity: 0.5; }
+  .web .ring2 .dot { fill: var(--muted); stroke: var(--muted); fill-opacity: 0.5; }
+  .web .ring3 .dot { fill: none; stroke: var(--explore); stroke-width: 2; }
+  .web .ring3 .plus { stroke: var(--explore); stroke-width: 2; opacity: 1; }
+  .web .ring-name.explore { fill: var(--explore); }
+  .web .theme.faded { opacity: 0.35; }
+  .web .halo { fill: none; stroke: none; }
+  .web .theme.picked .halo, .web .theme:focus-visible .halo { stroke: var(--text); stroke-width: 2; }
+  .web .you { fill: var(--text); }
+  .web text.you-label { fill: var(--bg); stroke: none; font-weight: 600; }
+  .web-detail { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .web-detail h2 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+  .web-detail .chips { margin-bottom: 0; }
   footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
 </style>
 </head>
 <body>
 <main>
-  <nav>
-    <button type="button" id="tab-picks" class="on">Tonight's picks</button>
-    <button type="button" id="tab-list">My list</button>
-    <button type="button" id="tab-taste">Build my taste</button>
-  </nav>
   <h1 id="heading"></h1>
   <p class="muted" id="subhead"></p>
   <div id="view"></div>
   <p class="error" id="error"></p>
   <section id="taste"></section>
-  <footer>Titles and posters from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from Watchmode. Scores from OMDb and MDBList.</footer>
+  <footer>Titles and posters from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from Watchmode and JustWatch. Scores from OMDb and MDBList.</footer>
 </main>
+<!-- JOE'S CHANGE: the word under each icon is the line after its picture.
+     Try "Discover" in place of "Explore". Short words fit best. -->
+<nav aria-label="Main menu">
+  <button type="button" id="tab-picks">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>
+    For you
+  </button>
+  <button type="button" id="tab-explore">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg>
+    Explore
+  </button>
+  <button type="button" id="tab-list">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4.5L6 21z"/></svg>
+    My list
+  </button>
+  <button type="button" id="tab-taste">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18.5" cy="18.5" r="2"/><path d="M6.5 6.5l3.3 3.3M17.4 7.3l-3 2.6M7.4 17.5l2.5-3.2M17 17.2l-2.8-2.9"/></svg>
+    My taste
+  </button>
+</nav>
 <script>
   const RATINGS = [["loved", "Loved"], ["liked", "Liked"], ["meh", "Meh"], ["bailed", "Bailed"]];
   const view = document.getElementById("view");
@@ -115,6 +159,12 @@
   let picked = new Set();
   let pickKind = "";
   let pickFilter = "";
+  let pickStyle = "";
+  let exploreKind = "";
+  let exploreMode = "";
+  // Goes up each time a page opens. A slow answer for a page you've already
+  // left sees a newer number and stops, so it can't cover the one you're on.
+  let latest = 0;
   let quickFilters = null;
 
   // Make an element with its text set safely (never HTML from the internet).
@@ -163,17 +213,20 @@
     });
   }
 
+  const TABS = { picks: showPicks, explore: showExplore, list: showList, taste: () => showWeb() };
   function setTab(name) {
-    ["picks", "list", "taste"].forEach(tab => document.getElementById("tab-" + tab).classList.toggle("on", tab === name));
+    Object.keys(TABS).forEach(tab => {
+      const button = document.getElementById("tab-" + tab);
+      button.classList.toggle("on", tab === name);
+      if (tab === name) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
     errorBox.textContent = "";
     tasteBox.replaceChildren();
-    if (name === "picks") showPicks();
-    else if (name === "list") showList();
-    else showGrid().then(loadTaste);
+    window.scrollTo(0, 0);
+    TABS[name]();
   }
-  document.getElementById("tab-picks").onclick = () => setTab("picks");
-  document.getElementById("tab-list").onclick = () => setTab("list");
-  document.getElementById("tab-taste").onclick = () => setTab("taste");
+  Object.keys(TABS).forEach(tab => { document.getElementById("tab-" + tab).onclick = () => setTab(tab); });
 
   // Replace a card with a short note once it's been dealt with.
   function settle(card, message) {
@@ -248,6 +301,7 @@
     if (where) panel.append(el("p", { class: "service" }, where));
     panel.append(genreTags(title));
     panel.append(el("p", { class: "about" }, title.overview || "No description yet. It's added after the next nightly update."));
+    if (title.why) panel.append(special(title));
     if (title.reason) panel.append(el("p", {}, title.reason));
     if (title.scores) panel.append(el("p", { class: "muted" }, title.scores));
     const links = el("div", { class: "actions" });
@@ -264,6 +318,13 @@
     document.body.style.overflow = "hidden";
     document.body.append(sheet);
     close.focus();
+  }
+
+  // What makes a One of a kind title special, under the name of its style.
+  function special(title) {
+    const box = el("p", { class: "special" });
+    box.append(el("b", {}, title.style), title.why);
+    return box;
   }
 
   // Tapping the poster or the name opens the details sheet.
@@ -486,12 +547,13 @@
     (box || card).append(back);
   }
 
-  // The same question for a title you rated before, from Build my taste.
-  async function openWhy(title) {
+  // The same question for a title you rated before, from My taste.
+  // "after" is what to refresh once you're done.
+  async function openWhy(title, after = loadTaste) {
     const sheet = el("div", { class: "sheet" });
     const panel = el("div", { class: "sheet-panel", role: "dialog", "aria-label": title.title });
     const shut = () => { sheet.remove(); document.body.style.overflow = ""; };
-    const box = await whyBox(title, title.rating === "loved" ? "love" : "like", () => { shut(); loadTaste(); });
+    const box = await whyBox(title, title.rating === "loved" ? "love" : "like", () => { shut(); after(); });
     if (!box) {
       errorBox.textContent = "Reasons aren't ready yet. They fill in after the next nightly update.";
       return;
@@ -506,24 +568,42 @@
     document.body.append(sheet);
   }
 
-  // Tonight's picks ---------------------------------------------------------
+  // For you ---------------------------------------------------------
+
+  async function loadFilters() {
+    if (quickFilters === null) quickFilters = (await api("/api/filters")).filters;
+  }
+
+  // The All, Shows and Movies buttons.
+  function kindButtons(current, choose) {
+    const kinds = el("div", { class: "rates" });
+    [["", "All"], ["tv", "Shows"], ["movie", "Movies"]].forEach(([kind, label]) => {
+      const button = el("button", { class: "ghost" + (current === kind ? " on" : ""), type: "button", "aria-pressed": String(current === kind) }, label);
+      button.onclick = () => choose(kind);
+      kinds.append(button);
+    });
+    return kinds;
+  }
 
   async function showPicks() {
-    heading.textContent = "Tonight's picks";
+    const turn = ++latest;
+    heading.textContent = "For you";
     subhead.textContent = "Finding the best matches on your services...";
     view.replaceChildren();
     let body;
     try {
-      if (quickFilters === null) quickFilters = (await api("/api/filters")).filters;
+      await loadFilters();
       const params = new URLSearchParams();
       if (pickKind) params.set("kind", pickKind);
       if (pickFilter) params.set("filter", pickFilter);
       body = await api("/api/picks" + (params.toString() ? `?${params}` : ""));
     } catch (error) {
+      if (turn !== latest) return;
       subhead.textContent = "";
       errorBox.textContent = error.message;
       return;
     }
+    if (turn !== latest) return;
     if (body.needs_sync) {
       subhead.textContent = body.message || "No titles from your services yet.";
       return;
@@ -532,14 +612,9 @@
     subhead.textContent = chosen
       ? `Best ${chosen.label.toLowerCase()} picks for you, ranked by quality and taste.`
       : "Ranked by quality and how well each one fits your taste.";
-    const kinds = el("div", { class: "rates" });
-    [["", "All"], ["tv", "Shows"], ["movie", "Movies"]].forEach(([kind, label]) => {
-      const button = el("button", { class: "ghost" + (pickKind === kind ? " on" : ""), type: "button", "aria-pressed": String(pickKind === kind) }, label);
-      button.onclick = () => { pickKind = kind; showPicks(); };
-      kinds.append(button);
-    });
+    const kinds = kindButtons(pickKind, kind => { pickKind = kind; showPicks(); });
     const moods = el("div", { class: "rates", style: "margin-top:8px" });
-    [{ key: "", label: "Anything" }, ...quickFilters].forEach(({ key, label }) => {
+    [{ key: "", label: "Anything" }, ...quickFilters.filter(f => f.key !== ONE_OF_A_KIND)].forEach(({ key, label }) => {
       const chip = el("button", { class: "chip-pick" + (pickFilter === key ? " on" : ""), type: "button", "aria-pressed": String(pickFilter === key) }, label);
       chip.onclick = () => { pickFilter = key; showPicks(); };
       moods.append(chip);
@@ -552,6 +627,91 @@
         : "Nothing to show. Try another filter."));
     }
     view.replaceChildren(askBox(), kinds, moods, list);
+  }
+
+  // Explore -----------------------------------------------------------------
+
+  const ONE_OF_A_KIND = "one_of_a_kind";
+  const EXPLORE = {
+    [ONE_OF_A_KIND]: { label: "One of a kind", load: "/api/picks?filter=one_of_a_kind",
+      about: "Nothing else feels like these. Each one says what makes it special, best fit for you first.",
+      empty: "None to show here yet. They fill in after the nightly update." },
+    surprises: { label: "Surprises", load: "/api/surprises",
+      about: "Just outside your usual taste, and loved by critics.",
+      empty: "No surprises right now. Try again after the nightly update." },
+  };
+
+  // Two ways to find something new, next to For you, which shows what fits best.
+  async function showExplore() {
+    const turn = ++latest;
+    heading.textContent = "Explore";
+    subhead.textContent = "Looking for something different...";
+    errorBox.textContent = "";
+    view.replaceChildren();
+    let body, modes;
+    try {
+      await loadFilters();
+      // One of a kind needs a nightly run first, so it's offered once it's ready.
+      modes = quickFilters.some(f => f.key === ONE_OF_A_KIND) ? [ONE_OF_A_KIND, "surprises"] : ["surprises"];
+      if (!modes.includes(exploreMode)) exploreMode = modes[0];
+      const { load } = EXPLORE[exploreMode];
+      body = await api(load + (exploreKind ? `${load.includes("?") ? "&" : "?"}kind=${exploreKind}` : ""));
+    } catch (error) {
+      if (turn !== latest) return;
+      subhead.textContent = "";
+      // The Codespace app has no surprises, only the live website does.
+      errorBox.textContent = error.message === "Not found" ? "Surprises work on the live website." : error.message;
+      // Keep the way back to One of a kind.
+      if (modes) view.replaceChildren(modeChips(modes));
+      return;
+    }
+    if (turn !== latest) return;
+    subhead.textContent = EXPLORE[exploreMode].about;
+    const kinds = kindButtons(exploreKind, kind => { exploreKind = kind; showExplore(); });
+    const list = el("div", { style: "margin-top:16px" });
+    view.replaceChildren(modeChips(modes), kinds);
+    if (exploreMode === ONE_OF_A_KIND) {
+      const styles = el("div", { class: "rates" });
+      showStyles(body.picks, styles, list);
+      view.append(styles);
+    } else body.picks.forEach((pick, index) => list.append(pickCard(pick, index + 1)));
+    if (!body.picks.length) list.append(el("p", { class: "muted" }, EXPLORE[exploreMode].empty));
+    view.append(list);
+    if (exploreMode === "surprises" && body.picks.length) {
+      const again = el("button", { class: "action", type: "button" }, "Show me others");
+      again.onclick = () => { window.scrollTo(0, 0); showExplore(); };
+      view.append(again);
+    }
+  }
+
+  function modeChips(modes) {
+    const row = el("div", { class: "rates", style: "margin:0 0 8px" });
+    modes.forEach(mode => {
+      const on = mode === exploreMode;
+      const chip = el("button", { class: "chip-pick" + (on ? " on" : ""), type: "button", "aria-pressed": String(on) }, EXPLORE[mode].label);
+      chip.onclick = () => { exploreMode = mode; showExplore(); };
+      row.append(chip);
+    });
+    return row;
+  }
+
+  // One of a kind: a second row of chips, one for each way of being different.
+  // Tapping one narrows the list right here, with no new request.
+  function showStyles(picks, row, list) {
+    const names = [...new Map(picks.map(pick => [pick.style, pick.style_position]))]
+      .sort((a, b) => a[1] - b[1]).map(([name]) => name);
+    // Switching between Shows and Movies can leave a style with nothing in it.
+    if (!names.includes(pickStyle)) pickStyle = "";
+    const draw = () => {
+      row.replaceChildren(...(names.length ? ["", ...names] : []).map(name => {
+        const on = pickStyle === name;
+        const chip = el("button", { class: "chip-pick" + (on ? " on" : ""), type: "button", "aria-pressed": String(on) }, name || "Every style");
+        chip.onclick = () => { pickStyle = name; draw(); };
+        return chip;
+      }));
+      list.replaceChildren(...picks.filter(pick => !pickStyle || pick.style === pickStyle).map((pick, index) => pickCard(pick, index + 1)));
+    };
+    draw();
   }
 
   // Ask Next Up -------------------------------------------------------------
@@ -597,6 +757,7 @@
   }
 
   async function askNextUp(question) {
+    const turn = ++latest;
     heading.textContent = "Ask Next Up";
     subhead.textContent = `You asked: ${question}`;
     errorBox.textContent = "";
@@ -605,6 +766,7 @@
     try {
       body = await post("/api/ask", { question });
     } catch (error) {
+      if (turn !== latest) return;
       subhead.textContent = "";
       // Unlock the box so the question can be sent again.
       view.replaceChildren(askBox(question));
@@ -612,6 +774,7 @@
       errorBox.textContent = error instanceof SyntaxError ? "Ask Next Up works on the live website." : error.message;
       return;
     }
+    if (turn !== latest) return;
     view.replaceChildren(askBox(question));
     const list = el("div");
     if (body.message) list.append(el("p", { class: "answer" }, body.message));
@@ -619,7 +782,7 @@
     if (!body.titles.length) list.append(el("p", { class: "muted" }, "No titles this time. Try asking a different way."));
     const cents = body.cost_dollars * 100;
     list.append(el("p", { class: "muted" }, `Answered by Claude Haiku. Cost about ${cents < 0.1 ? "less than 0.1" : cents.toFixed(1)} cents.`));
-    const back = el("button", { class: "ghost", type: "button" }, "Back to tonight's picks");
+    const back = el("button", { class: "ghost", type: "button" }, "Back to For you");
     back.onclick = () => showPicks();
     list.append(back);
     view.append(list);
@@ -635,6 +798,7 @@
       opensSheet(title, pick),
       el("p", { class: "service" }, [pick.services, pick.length].filter(Boolean).join(" \u00b7 ")),
       genreTags(pick),
+      ...(pick.why ? [special(pick)] : []),
       shortAbout(pick),
       el("p", {}, pick.reason),
       el("p", {}, pick.rt_scores),
@@ -664,7 +828,7 @@
       reasons.append(el("p", { class: "muted", style: "margin:4px 0 0" }, "Why not?"));
       const choices = [
         ["not_interested", "Not interested", "Gone for good"],
-        ["not_tonight", "Not tonight", "Hidden for a week, then it can come back"],
+        ["not_tonight", "Not now", "Hidden for a week, then it can come back"],
         ["watched", "Already watched it", "Rate it with one tap"],
       ];
       if (genresOf(pick).length) choices.unshift(["not_my_genre", "Not my genre", "Pick which one. It ranks lower from tomorrow"]);
@@ -698,7 +862,8 @@
       reasons.append(backButton(() => reasons.replaceWith(actions)));
       actions.replaceWith(reasons);
     };
-    actions.append(save, watched, nope);
+    if (pick.saved) actions.append(el("span", { class: "muted", style: "align-self:center;margin:0" }, "On My list"), watched, nope);
+    else actions.append(save, watched, nope);
     info.append(actions);
     card.append(opensSheet(poster(pick), pick), info);
     return card;
@@ -746,6 +911,7 @@
   // My list -----------------------------------------------------------------
 
   async function showList() {
+    const turn = ++latest;
     heading.textContent = "My list";
     subhead.textContent = "Loading...";
     view.replaceChildren();
@@ -753,10 +919,12 @@
     try {
       body = await api("/api/watchlist");
     } catch (error) {
+      if (turn !== latest) return;
       subhead.textContent = "";
       errorBox.textContent = error.message;
       return;
     }
+    if (turn !== latest) return;
     if (!body.items.length) {
       subhead.textContent = "Nothing saved yet. Tap Save to My list on any pick.";
       return;
@@ -798,10 +966,18 @@
     view.replaceChildren(list);
   }
 
-  // Build my taste ----------------------------------------------------------
+  // My taste ----------------------------------------------------------
 
   async function loadTaste() {
-    const profile = await api("/api/profile");
+    let profile;
+    try {
+      profile = await api("/api/profile");
+    } catch (error) {
+      errorBox.textContent = error.message;
+      return;
+    }
+    // It belongs under the web. You may have gone elsewhere while it loaded.
+    if (!view.querySelector(".web-page")) return;
     tasteBox.replaceChildren();
     if (!profile.taste.length) return;
     tasteBox.append(el("h3", {}, "Your taste so far"));
@@ -860,22 +1036,28 @@
   }
 
   async function showGrid() {
+    const turn = ++latest;
     heading.textContent = "Tap everything you've watched";
     subhead.textContent = "Loading titles like the ones you love...";
     errorBox.textContent = "";
+    tasteBox.replaceChildren();
     view.replaceChildren();
+    window.scrollTo(0, 0);
     picked = new Set();
     let body;
     try {
       body = await api("/api/grid");
     } catch (error) {
+      if (turn !== latest) return;
       subhead.textContent = "";
       errorBox.textContent = error.message;
       return;
     }
+    if (turn !== latest) return;
     grid = body.titles;
     if (!grid.length) {
       subhead.textContent = body.message || "No new titles right now. Rate a few more as Loved to widen the mix.";
+      view.append(tasteButton());
       return;
     }
     subhead.textContent = "The ones you don't tap are saved as not seen, so they won't come back here.";
@@ -896,7 +1078,7 @@
     go.onclick = () => rateOneByOne([...picked].map(i => grid[i]));
     const bar = el("div", { class: "bar" });
     bar.append(el("span", { class: "muted" }, `${grid.length} titles`), go);
-    view.append(tiles, bar);
+    view.append(tasteButton(), tiles, bar);
   }
 
   // The grid is long and the next screen is short. Without this, the page
@@ -928,6 +1110,7 @@
   }
 
   async function saveRound(answers) {
+    const turn = latest;
     const ratedIds = new Set(answers.map(a => a.kind + a.tmdb_id));
     const notSeen = grid.filter(t => !ratedIds.has(t.kind + t.tmdb_id)).map(t => ({ ...cleanTitle(t), rating: "not_seen" }));
     try {
@@ -936,13 +1119,301 @@
       errorBox.textContent = error.message;
       return;
     }
+    if (turn !== latest) return;
     heading.textContent = "Saved";
     subhead.textContent = `${answers.length} rated, ${notSeen.length} marked not seen.`;
     const next = el("button", { class: "action", type: "button" }, "Next round");
     next.onclick = () => showGrid();
-    view.replaceChildren(next);
+    const back = tasteButton();
+    back.style.marginLeft = "8px";
+    view.replaceChildren(next, back);
     toTop();
+  }
+
+  // My taste web ------------------------------------------------------------
+
+  function tasteButton() {
+    const button = el("button", { class: "ghost", type: "button", style: "margin-bottom:16px" }, "Back to My taste");
+    button.onclick = () => setTab("taste");
+    return button;
+  }
+
+  // Drawings need their own kind of element, so el() can't make them.
+  function svg(tag, attrs = {}, text = "") {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  // WEB MATH START (tested in worker/test/web.test.js)
+  // Each ring is an oval, because a phone is taller than it is wide.
+  const WEB = { width: 360, height: 552, x: 180, y: 276 };
+  const RINGS = [
+    { name: "Strongest", rx: 62, ry: 82, edgeX: 82, edgeY: 112 },
+    { name: "Like", rx: 102, ry: 142, edgeX: 120, edgeY: 170 },
+    { name: "Less interested", rx: 136, ry: 197, edgeX: 150, edgeY: 222 },
+    { name: "Could explore", rx: 160, ry: 247, edgeX: 178, edgeY: 274 },
+  ];
+
+  // Where a theme lands at this angle, and the box its circle and name fill.
+  function spotAt(theme, angle) {
+    const ring = RINGS[theme.ring];
+    const x = WEB.x + ring.rx * Math.cos(angle);
+    const y = WEB.y + ring.ry * Math.sin(angle);
+    const half = Math.max(theme.size, ...theme.lines.map(line => line.length * 3.2)) + 2;
+    // Names near the edge slide inward so they aren't cut off.
+    const textX = Math.min(Math.max(x, half + 2), WEB.width - half - 2);
+    return { angle, x, y, textX, left: Math.min(textX - half, x - theme.size), right: Math.max(textX + half, x + theme.size),
+      top: y - theme.size - 3, bottom: y + theme.size + 4 + theme.lines.length * 13 };
+  }
+
+  function overlapArea(a, b) {
+    const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const tall = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return wide > 0 && tall > 0 ? wide * tall + 20 : 0;
+  }
+
+  // Finds a place on its ring for every theme. It starts evenly spread, then
+  // tries many small moves and swaps, keeping each one that means less overlap
+  // and shorter lines. Different starting points end differently, so it makes
+  // six webs and keeps the best. No chance involved: the same taste always
+  // draws the same web.
+  function placeThemes(themes, links) {
+    return Array.from({ length: 6 }, (_, start) => placeFrom(themes, links, start))
+      .reduce((best, next) => next.total < best.total ? next : best).spots;
+  }
+
+  function placeFrom(themes, links, start) {
+    const taken = [{ left: WEB.x - 24, right: WEB.x + 24, top: WEB.y - 24, bottom: WEB.y + 24 },
+      ...RINGS.map(ring => ({ left: WEB.x - ring.name.length * 3.2, right: WEB.x + ring.name.length * 3.2, top: WEB.y - ring.edgeY + 1, bottom: WEB.y - ring.edgeY + 15 }))];
+    const spots = themes.map((theme, i) => {
+      const mates = themes.filter(other => other.ring === theme.ring);
+      return spotAt(theme, 2 * Math.PI * (mates.indexOf(theme) + 0.5) / mates.length + theme.ring * 0.4 + start * (theme.ring + 1));
+    });
+    const cost = changed => {
+      let total = 0;
+      changed.forEach(i => {
+        spots.forEach((other, j) => {
+          if (j === i) return;
+          total += 10 * overlapArea(spots[i], other);
+          // Neighbors on a ring push apart a little, which fills the empty parts.
+          if (themes[i].ring === themes[j].ring) total += 800 / (20 + Math.hypot(spots[i].x - other.x, spots[i].y - other.y));
+        });
+        taken.forEach(box => { total += 10 * overlapArea(spots[i], box); });
+        total += 20 * Math.max(0, spots[i].bottom - WEB.height);
+      });
+      links.forEach(link => {
+        if (!changed.includes(link.a) && !changed.includes(link.b)) return;
+        total += (0.5 + link.strength) * Math.hypot(spots[link.a].x - spots[link.b].x, spots[link.a].y - spots[link.b].y);
+      });
+      return total;
+    };
+    const attempt = (changed, angles) => {
+      const before = changed.map(i => spots[i]);
+      const was = cost(changed);
+      changed.forEach((i, n) => { spots[i] = spotAt(themes[i], angles[n]); });
+      if (cost(changed) < was - 0.01) return true;
+      changed.forEach((i, n) => { spots[i] = before[n]; });
+      return false;
+    };
+    const STEPS = 48;
+    for (let round = 0; round < 12; round++) {
+      let better = false;
+      themes.forEach((theme, i) => {
+        for (let step = 0; step < STEPS; step++) better = attempt([i], [2 * Math.PI * (step + round / 12) / STEPS]) || better;
+        themes.forEach((other, j) => {
+          if (j > i && other.ring === theme.ring) better = attempt([i, j], [spots[j].angle, spots[i].angle]) || better;
+        });
+      });
+      if (!better) break;
+    }
+    return { spots, total: cost(themes.map((_, i) => i)) };
+  }
+
+  // Long names go on two lines, split at the space nearest the middle.
+  function twoLines(label) {
+    if (label.length <= 12 || !label.includes(" ")) return [label];
+    const spaces = [...label].flatMap((letter, i) => letter === " " ? [i] : []);
+    const cut = spaces.reduce((best, i) => Math.abs(i - label.length / 2) < Math.abs(best - label.length / 2) ? i : best);
+    return [label.slice(0, cut), label.slice(cut + 1)];
+  }
+  // WEB MATH END
+
+  // picked: the name of the theme to open with. After you add a reason the
+  // web is drawn again, and this keeps you on the same circle.
+  async function showWeb(picked = "") {
+    latest++;
+    heading.textContent = "My taste";
+    subhead.textContent = "Drawing your web...";
+    errorBox.textContent = "";
+    tasteBox.replaceChildren();
+    const page = el("div", { class: "web-page" });
+    const rate = el("button", { class: "ghost", type: "button", style: "margin-bottom:8px" }, "Rate titles");
+    rate.onclick = () => showGrid();
+    page.append(rate);
+    view.replaceChildren(page);
+    window.scrollTo(0, 0);
     loadTaste();
+    let web;
+    try {
+      web = await api("/api/taste-web");
+    } catch (error) {
+      if (!page.isConnected) return;
+      subhead.textContent = "";
+      // The Codespace app has no taste web, only the live website does.
+      errorBox.textContent = error.message === "Not found" ? "The taste web works on the live website." : error.message;
+      return;
+    }
+    // You may have gone to another tab while it loaded.
+    if (!page.isConnected) return;
+    if (web.themes.filter(theme => theme.ring < 3).length < 3) {
+      subhead.textContent = "Not enough to draw yet. Rate a few more titles as Loved or Liked. New ones join after the nightly update.";
+      return;
+    }
+    subhead.textContent = "The closer to you, the more you like it. Bigger circles have more of your titles, and lines join themes that go together. Green ones are yours to explore.";
+    const detail = el("div", { class: "web-detail", "aria-live": "polite" });
+    page.append(drawWeb(web, picked, detail), detail);
+  }
+
+  function drawWeb({ themes, titles, links }, picked, detail) {
+    const most = Math.max(1, ...themes.map(t => t.titles.length));
+    themes.forEach(theme => {
+      // Square root, so a theme with twice the titles has twice the area.
+      theme.size = theme.ring === 3 ? 8 : Math.max(6, 15 * Math.sqrt(theme.titles.length / most));
+      theme.lines = twoLines(theme.label);
+    });
+    // Drawing every link makes a tangle, so each theme gets its strongest one.
+    // Tapping a theme shows its five strongest.
+    const linksOf = index => links.filter(link => link.a === index || link.b === index).sort((a, b) => b.strength - a.strength);
+    const usual = new Set(themes.flatMap((_, i) => linksOf(i).slice(0, 1)));
+    const spots = placeThemes(themes, [...usual]);
+
+    const { width, height, x: X, y: Y } = WEB;
+    const drawing = svg("svg", { class: "web", viewBox: `0 0 ${width} ${height}`, role: "group", "aria-label": "My taste web" });
+    // Biggest oval first. Each is see-through, so the color builds up toward you.
+    [...RINGS].reverse().forEach(ring => drawing.append(svg("ellipse", { class: "band", cx: X, cy: Y, rx: ring.edgeX, ry: ring.edgeY })));
+
+    const drawn = new Map();
+    links.forEach(link => {
+      const [from, to] = [spots[link.a], spots[link.b]];
+      const line = svg("line", { class: link.yours ? "" : "far", x1: from.x, y1: from.y, x2: to.x, y2: to.y,
+        "stroke-width": link.yours ? 1.5 + 3 * link.strength : 1.5 });
+      if (!usual.has(link)) line.style.display = "none";
+      drawn.set(link, line);
+      drawing.append(line);
+    });
+    drawing.append(svg("circle", { class: "you", cx: X, cy: Y, r: 20 }), svg("text", { class: "you-label", x: X, y: Y + 4 }, "You"));
+    RINGS.forEach(ring => drawing.append(svg("text", { class: "ring-name" + (ring === RINGS[3] ? " explore" : ""), x: X, y: Y - ring.edgeY + 12 }, ring.name)));
+
+    const nodes = themes.map((theme, index) => {
+      const { x, y, textX } = spots[index];
+      const count = `${theme.titles.length} title${theme.titles.length === 1 ? "" : "s"}`;
+      const node = svg("g", { class: `theme ring${theme.ring}`, role: "button", tabindex: "0", "aria-label": `${theme.label}, ${RINGS[theme.ring].name}, ${count}` });
+      // A solid backing, so lines don't show through a faded circle.
+      drawing.append(svg("circle", { class: "backing", cx: x, cy: y, r: theme.size }));
+      // The see-through circle makes small ones easy to tap.
+      node.append(svg("circle", { cx: x, cy: y, r: 20, fill: "transparent" }), svg("circle", { class: "halo", cx: x, cy: y, r: theme.size + 3.5 }),
+        svg("circle", { class: "dot", cx: x, cy: y, r: theme.size }));
+      if (theme.ring === 3) node.append(svg("line", { class: "plus", x1: x - 3.5, y1: y, x2: x + 3.5, y2: y }), svg("line", { class: "plus", x1: x, y1: y - 3.5, x2: x, y2: y + 3.5 }));
+      theme.lines.forEach((line, i) => node.append(svg("text", { x: textX, y: y + theme.size + 13 + i * 13 }, line)));
+      node.onclick = () => choose(index);
+      node.onkeydown = event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        choose(index);
+      };
+      drawing.append(node);
+      return node;
+    });
+
+    function choose(index) {
+      const near = linksOf(index).slice(0, 5);
+      const friends = near.map(link => link.a === index ? link.b : link.a);
+      drawn.forEach((line, link) => {
+        line.classList.toggle("lit", near.includes(link));
+        line.classList.toggle("dim", !near.includes(link));
+        line.style.display = near.includes(link) || usual.has(link) ? "" : "none";
+      });
+      nodes.forEach((node, i) => {
+        node.classList.toggle("picked", i === index);
+        node.classList.toggle("faded", i !== index && !friends.includes(i));
+        node.setAttribute("aria-pressed", String(i === index));
+      });
+      showTheme(themes[index], friends.map(i => themes[i].label));
+    }
+
+    // What's under the web: why the theme is where it is, and its titles.
+    function showTheme(theme, friends) {
+      const yours = theme.titles.map(t => titles[t]);
+      const loved = yours.filter(title => title.rating === "loved").length;
+      const liked = yours.filter(title => title.rating === "liked").length;
+      const where = [];
+      if (theme.turned_down) where.push("You turned this genre down, so it's kept away from you.");
+      if (theme.said) where.push("You said you like this.");
+      if (yours.length) where.push(`You loved ${loved} and liked ${liked} of the ${yours.length} you rated.`);
+      if (theme.ring === 2 && theme.passes > 1) where.push(`You passed on ${theme.passes} of these.`);
+      if (theme.ring === 3) where.push(`There are ${theme.available} on your services${yours.length ? "" : ", and you haven't rated one"}.`);
+      if (friends.length) where.push(`Goes with ${friends.slice(0, 3).join(", ")}.`);
+      detail.replaceChildren(el("h2", {}, theme.label), el("p", { class: "muted", style: "margin:0" }, where.join(" ")));
+      const genre = theme.feature.startsWith("genre:") ? theme.feature.slice("genre:".length) : "";
+      if (theme.turned_down) detail.append(genreButton("Bring it back", "remove", genre, theme));
+      if (theme.ring === 3) showStarters(theme, genre);
+      if (!yours.length) return;
+      const chips = el("div", { class: "chips" });
+      yours.forEach(title => {
+        // Only loved and liked titles take reasons, so only those can be tapped.
+        if (title.rating !== "loved" && title.rating !== "liked") {
+          chips.append(el("span", { class: "chip muted", style: "margin:0" }, `${title.title} (${title.rating})`));
+          return;
+        }
+        const chip = el("button", { class: "chip", type: "button" }, title.title);
+        chip.onclick = () => openWhy(title, () => showWeb(theme.feature));
+        chips.append(chip);
+      });
+      if (loved + liked) detail.append(el("p", { class: "muted", style: "margin:10px 0 0" }, "Tap a title to say what you liked about it:"));
+      detail.append(chips);
+    }
+
+    // Turns a genre down, or takes that back, then draws the web again.
+    function genreButton(label, action, genre, theme) {
+      const button = el("button", { class: "ghost", type: "button", style: "margin-top:10px" }, label);
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          await post(`/api/genres/${action}`, { genre });
+        } catch (error) {
+          errorBox.textContent = error.message;
+          button.disabled = false;
+          return;
+        }
+        showWeb(theme.feature);
+      };
+      return button;
+    }
+
+    // Three good titles to start with, and a way to say "not for me".
+    async function showStarters(theme, genre) {
+      const box = el("div", { style: "margin-top:12px" });
+      detail.append(box);
+      let body;
+      try {
+        body = await api(`/api/taste-web/titles?theme=${encodeURIComponent(theme.feature)}`);
+      } catch (error) {
+        errorBox.textContent = error.message;
+        return;
+      }
+      if (body.titles.length) box.append(el("p", { class: "muted", style: "margin:0 0 8px" }, "Good places to start:"));
+      body.titles.forEach((title, i) => box.append(pickCard(title, i + 1)));
+      if (genre) box.append(genreButton(`${genre} isn't for me`, "add", genre, theme),
+        el("p", { class: "muted", style: "margin:6px 0 0" }, "Moves it to Less interested, and it ranks lower in your picks from tomorrow."));
+    }
+
+    // Start with the whole web lit, unless you're coming back to one circle.
+    detail.append(el("p", { class: "muted", style: "margin:0" }, "Tap a circle to see its connections and titles."));
+    const again = themes.findIndex(theme => theme.feature === picked);
+    if (again >= 0) choose(again);
+    return drawing;
   }
 
   setTab("picks");

@@ -6,6 +6,10 @@ import { pickQuery, withLinks } from "./logic.js";
 export const VIEWER = "me";
 export const PICKS_SHOWN = 10;
 const GRID_SHOWN = 24;
+// The hand-picked chip (next_up/one_of_a_kind.py). It shows every title, not
+// just the top 10, and keeps the ones on My list.
+const ONE_OF_A_KIND = "filter:one_of_a_kind";
+const MOST_ONE_OF_A_KIND = 200;
 
 // The detail columns the page shows, from the nightly job's TMDB lookups.
 const DETAILS = "td.overview, td.genres, td.trailer_key, td.imdb_id, td.length";
@@ -18,11 +22,16 @@ export async function filters(db) {
   return { filters: results };
 }
 
-export async function picks(db, kind, filter, limit = PICKS_SHOWN) {
+export async function picks(db, kind, filter, limit = null) {
   const query = pickQuery(kind, filter);
+  const handPicked = query.list === ONE_OF_A_KIND;
+  const most = limit ?? (handPicked ? MOST_ONE_OF_A_KIND : PICKS_SHOWN);
   const { results } = await db.prepare(
-    `SELECT p.kind, p.tmdb_id, p.title, p.year, p.poster_url, p.services, p.reason, ${SCORES}, ${DETAILS}
+    `SELECT p.kind, p.tmdb_id, p.title, p.year, p.poster_url, p.services, p.reason, ${SCORES}, ${DETAILS},
+            o.style, o.style_position, o.why,
+            EXISTS (SELECT 1 FROM watchlist w WHERE w.viewer = ?1 AND w.kind = p.kind AND w.tmdb_id = p.tmdb_id) AS saved
      FROM picks p
+     LEFT JOIN one_of_a_kind o ON o.kind = p.kind AND o.tmdb_id = p.tmdb_id
      LEFT JOIN catalog c ON c.kind = p.kind AND c.tmdb_id = p.tmdb_id
      LEFT JOIN title_details td ON td.kind = p.kind AND td.tmdb_id = p.tmdb_id
      WHERE p.list = ?4 AND (?5 IS NULL OR p.kind = ?5)
@@ -30,9 +39,9 @@ export async function picks(db, kind, filter, limit = PICKS_SHOWN) {
                        AND r.tmdb_id = p.tmdb_id AND r.rating != 'not_seen')
        AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.viewer = ?1 AND d.kind = p.kind
                        AND d.tmdb_id = p.tmdb_id AND (d.hidden_until IS NULL OR d.hidden_until > ?2))
-       AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.viewer = ?1 AND w.kind = p.kind AND w.tmdb_id = p.tmdb_id)
+       AND (?6 OR NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.viewer = ?1 AND w.kind = p.kind AND w.tmdb_id = p.tmdb_id))
      ORDER BY p.position LIMIT ?3`,
-  ).bind(VIEWER, new Date().toISOString(), limit, query.list, query.kind).all();
+  ).bind(VIEWER, new Date().toISOString(), most, query.list, query.kind, handPicked ? 1 : 0).all();
   if (!results.length) {
     const any = await db.prepare("SELECT COUNT(*) AS n FROM picks").first();
     if (!any.n) {
@@ -172,7 +181,7 @@ export async function surprises(db, kind, limit) {
        AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.viewer = ?1 AND w.kind = p.kind AND w.tmdb_id = p.tmdb_id)
      ORDER BY RANDOM() LIMIT ?5`,
   ).bind(VIEWER, SURPRISE_RANKS[0] - 1, SURPRISE_RANKS[1] - 1, kind, limit).all();
-  return results.map((row) => withLinks({ ...row, scores: scoreText(row) }));
+  return results.map((row) => withLinks({ ...row, scores: scoreText(row), rt_scores: rtScores(row) }));
 }
 
 // Hide a title, and turn down its genres if any were picked. Returns only the

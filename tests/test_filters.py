@@ -37,7 +37,7 @@ class MatchTest(unittest.TestCase):
         self.assertTrue(matches(title("Drama", "heartwarming"), rule))
 
     def test_chips_keep_config_order(self):
-        self.assertEqual([c["key"] for c in chips()], list(QUICK_FILTERS))
+        self.assertEqual([c["key"] for c in chips()], ["one_of_a_kind", *QUICK_FILTERS])
         self.assertEqual(filter_list("music"), "filter:music")
 
 
@@ -98,7 +98,7 @@ class FilterPicksTest(unittest.TestCase):
         counts = dict(rows.fetchall())
         self.assertEqual((counts.get("filter:documentary"), counts.get("filter:music")), (2, 1))
         labels = [r[0] for r in self.conn.execute("SELECT label FROM quick_filters ORDER BY position")]
-        self.assertEqual(labels, [rule["label"] for rule in QUICK_FILTERS.values()])
+        self.assertEqual(labels, ["One of a kind", *(rule["label"] for rule in QUICK_FILTERS.values())])
 
 
 if __name__ == "__main__":

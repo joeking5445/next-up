@@ -11,7 +11,8 @@ copies the database down and runs only the taste test. It never syncs and
 never copies anything back up, so it's safe to run on unmerged code.
 
 1. Copy the database down from Cloudflare D1 into a temporary file.
-2. Sync your services and look up scores (same as python -m next_up.sync).
+2. Sync your services and look up scores (same as python -m next_up.sync),
+   and check which One of a kind titles are on them.
 3. Rank picks three ways (all, shows, movies), look up descriptions and
    genres for them and for My list, and prepare tap-grid titles.
 4. Copy the results back up to D1.
@@ -22,10 +23,10 @@ import sys
 import tempfile
 import urllib.error
 
-from next_up import cloud, db, evaluate
+from next_up import cloud, db, evaluate, one_of_a_kind
 from next_up.candidates import build_grid
 from next_up.config import GRID_QUEUE_SIZE, PICKS_STORED, PICKS_STORED_ALL, QUICK_FILTERS
-from next_up.filters import chips, filter_list
+from next_up.filters import ONE_OF_A_KIND, chips, filter_list
 from next_up.picks import add_details, build_picks
 from next_up.sync import omdb_scores, rt_lookup_from, run_sync
 from next_up.taste import taste_words
@@ -52,6 +53,9 @@ def prepare(conn, tmdb, log=print):
         picks = build_picks(conn, tmdb, count=PICKS_STORED, filter_key=key)
         db.save_pick_list(conn, filter_list(key), picks)
         log(f"  {QUICK_FILTERS[key]['label']}: {len(picks)} picks")
+    picks = build_picks(conn, tmdb, count=None, filter_key=ONE_OF_A_KIND)
+    db.save_pick_list(conn, filter_list(ONE_OF_A_KIND), picks)
+    log(f"  One of a kind: {len(picks)} ranked")
     db.save_filters(conn, chips())
     words = taste_words(catalog)
     db.save_taste_words(conn, words)
@@ -69,7 +73,8 @@ def run_nightly(d1, conn, watchmode, score_lookup, tmdb, log=print, rt_lookup=No
     log("Copying the database down from Cloudflare...")
     cloud.ensure_schema(d1)
     cloud.copy_down(d1, conn)
-    result = run_sync(conn, watchmode, score_lookup, log=log, rt_lookup=rt_lookup)
+    result = run_sync(conn, watchmode, score_lookup, log=log, rt_lookup=rt_lookup,
+                      add_titles=lambda c: one_of_a_kind.refresh(c, tmdb, log=log))
     log("Ranking picks and preparing the tap grid...")
     prepare(conn, tmdb, log)
     log("Copying results up to Cloudflare...")
