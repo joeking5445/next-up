@@ -275,7 +275,7 @@ function loginPage(error = "") {
   .error { color: #dc2626; }
 </style></head>
 <body><form method="post" action="/login">
-  <h1>Next Up</h1><p>What to watch tonight.</p>${message}
+  <h1>Next Up</h1><p>What to watch next.</p>${message}
   <input type="password" name="password" placeholder="Password" autocomplete="current-password" autofocus required>
   <button type="submit">Sign in</button>
 </form></body></html>`);

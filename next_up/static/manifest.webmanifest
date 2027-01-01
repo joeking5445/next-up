@@ -1,7 +1,7 @@
 {
   "name": "Next Up",
   "short_name": "Next Up",
-  "description": "What to watch tonight, from the services you already pay for.",
+  "description": "What to watch next, from the services you already pay for.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fafaf9",

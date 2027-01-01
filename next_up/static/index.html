@@ -132,8 +132,8 @@
      Try "Discover" in place of "Explore". Short words fit best. -->
 <nav aria-label="Main menu">
   <button type="button" id="tab-picks">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>
-    Tonight
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>
+    For you
   </button>
   <button type="button" id="tab-explore">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg>
@@ -549,7 +549,7 @@
     document.body.append(sheet);
   }
 
-  // Tonight's picks ---------------------------------------------------------
+  // For you ---------------------------------------------------------
 
   async function loadFilters() {
     if (quickFilters === null) quickFilters = (await api("/api/filters")).filters;
@@ -568,7 +568,7 @@
 
   async function showPicks() {
     const turn = ++latest;
-    heading.textContent = "Tonight's picks";
+    heading.textContent = "For you";
     subhead.textContent = "Finding the best matches on your services...";
     view.replaceChildren();
     let body;
@@ -622,7 +622,7 @@
       empty: "No surprises right now. Try again after the nightly update." },
   };
 
-  // Two ways to find something new, next to Tonight's "what fits me best".
+  // Two ways to find something new, next to For you, which shows what fits best.
   async function showExplore() {
     const turn = ++latest;
     heading.textContent = "Explore";
@@ -763,7 +763,7 @@
     if (!body.titles.length) list.append(el("p", { class: "muted" }, "No titles this time. Try asking a different way."));
     const cents = body.cost_dollars * 100;
     list.append(el("p", { class: "muted" }, `Answered by Claude Haiku. Cost about ${cents < 0.1 ? "less than 0.1" : cents.toFixed(1)} cents.`));
-    const back = el("button", { class: "ghost", type: "button" }, "Back to tonight's picks");
+    const back = el("button", { class: "ghost", type: "button" }, "Back to For you");
     back.onclick = () => showPicks();
     list.append(back);
     view.append(list);
@@ -805,7 +805,7 @@
       reasons.append(el("p", { class: "muted", style: "margin:4px 0 0" }, "Why not?"));
       const choices = [
         ["not_interested", "Not interested", "Gone for good"],
-        ["not_tonight", "Not tonight", "Hidden for a week, then it can come back"],
+        ["not_tonight", "Not now", "Hidden for a week, then it can come back"],
         ["watched", "Already watched it", "Rate it with one tap"],
       ];
       if (genresOf(pick).length) choices.unshift(["not_my_genre", "Not my genre", "Pick which one. It ranks lower from tomorrow"]);

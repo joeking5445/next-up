@@ -1,10 +1,10 @@
 # Next Up
 
-**What to watch tonight, from the services you already pay for.**
+**What to watch next, from the services you already pay for.**
 
 Next Up recommends TV shows and movies that are streaming right now on my services, ranked by what critics and audiences think and by how well they match my taste. It can also find picks that work for two viewers at once.
 
-One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
+One app, two jobs, on a laptop or a phone: **build my taste profile** and **get picks made for me**. Rating a pick after watching it feeds the same profile.
 
 > Status: **Live, phase 9b.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be filtered by mood, saved to My list, or dismissed with a reason. See the [plan](docs/plan.md).
 
@@ -14,14 +14,14 @@ One app, two jobs, on a laptop or a phone: **build my taste profile** and **get 
 
 Finding something good to watch takes longer than it should. The ratings live on one site, availability on another, and none of them know what I like. When two people are choosing, it takes even longer.
 
-I want one place that answers: *what's good, what's on my services, and what fits us tonight?*
+I want one place that answers: *what's good, what's on my services, and what fits us right now?*
 
 ## How it will work
 
 ```
 Build a taste profile by tapping  ->  nightly sync of what's on my services
       ->  add critic and audience scores  ->  rank by quality x taste match
-      ->  show tonight's picks  ->  rate what I watched  ->  profile gets sharper
+      ->  show picks for me  ->  rate what I watched  ->  profile gets sharper
 ```
 
 1. **Taste profile, no typing.** Tap every title you've watched from a grid, then rate each one: Loved, Liked, Meh or Bailed.
@@ -96,7 +96,7 @@ It saves the 250 most popular titles on each service (the most Watchmode returns
 
 **Your change for this phase:** add or remove a service in `MY_SERVICES` in `next_up/config.py`, then rerun the sync.
 
-## Tonight's picks (phase 4a)
+## For you (phase 4a)
 
 After a sync, start the app and open port 8000:
 
@@ -104,11 +104,11 @@ After a sync, start the app and open port 8000:
 python -m next_up.app
 ```
 
-The app opens on **Tonight's picks**: the top 10 titles on your services, each with a reason ("Because you loved Breaking Bad") and its scores. Filter to shows or movies. Rate a pick after watching it, and that rating feeds the same taste profile as the tap grid. The menu at the bottom has four pages:
+The app opens on **For you**: the top 10 titles on your services, each with a reason ("Because you loved Breaking Bad") and its scores. Filter to shows or movies. Rate a pick after watching it, and that rating feeds the same taste profile as the tap grid. The menu at the bottom has four pages:
 
 | Page | What it's for |
 |---|---|
-| **Tonight** | What fits you best right now, and Ask Next Up |
+| **For you** | What fits you best right now, and Ask Next Up |
 | **Explore** | Something different: **One of a kind**, or **Surprises** just outside your usual taste |
 | **My list** | What you saved for later |
 | **My taste** | Your taste web, what Next Up has learned about you, and **Rate titles** |
@@ -129,7 +129,7 @@ Every pick has three buttons:
 
 - **Save to My list.** Moves it to the **My list** tab, so you can keep browsing. My list shows where each title streams and warns you if it may leave soon. Rate it after watching and it comes off the list.
 - **Watched it.** One-tap rating, which feeds your taste profile.
-- **Not for me.** Asks why: **Not interested** (gone for good), **Not tonight** (hidden for a week), or **Already watched it** (rate it instead).
+- **Not for me.** Asks why: **Not interested** (gone for good), **Not now** (hidden for a week), or **Already watched it** (rate it instead).
 
 ## Descriptions, details and Not my genre (phase 5b)
 
@@ -250,7 +250,7 @@ It uses your Claude plan, not the Claude API, so there's no extra bill.
 
 ## Ask Next Up (phase 9a)
 
-At the top of Tonight's picks, type what you're in the mood for: "a feel-good movie under 2 hours" or "something like Ted Lasso." Claude searches your catalog with the connector's read-only tools and suggests up to 3 titles, each with a line on why it fits you.
+At the top of For you, type what you're in the mood for: "a feel-good movie under 2 hours" or "something like Ted Lasso." Claude searches your catalog with the connector's read-only tools and suggests up to 3 titles, each with a line on why it fits you.
 
 - **It uses the Claude API**, which is billed separately from a Claude plan, with prepaid credit. It runs on Haiku, Claude's cheapest model, at roughly a few hundredths of a cent per question. Each answer shows what it cost.
 - **It can't make things up.** Only titles a tool actually returned are shown.
