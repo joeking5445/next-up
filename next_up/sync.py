@@ -86,8 +86,12 @@ def omdb_scores(imdb_id, api_key):
 
 def run_sync(conn, watchmode, score_lookup, services=MY_SERVICES, region=REGION,
              titles_per_service=TITLES_PER_SERVICE, max_lookups=SCORE_LOOKUPS_PER_SYNC, log=print,
-             rt_lookup=None):
-    """Do the five steps. The internet clients are passed in so tests can use fakes."""
+             rt_lookup=None, add_titles=None):
+    """Do the five steps. The internet clients are passed in so tests can use fakes.
+
+    add_titles runs before scores are looked up. It can add titles to the
+    catalog that aren't popular enough for Watchmode's lists.
+    """
     service_names = {service_id: name for name, service_id in services.items()}
 
     log("Checking your services...")
@@ -96,6 +100,8 @@ def run_sync(conn, watchmode, score_lookup, services=MY_SERVICES, region=REGION,
         db.replace_service_titles(conn, name, titles)
         log(f"  {name}: {len(titles)} titles")
     db.drop_services_not_in(conn, services.keys())
+    if add_titles:
+        add_titles(conn)
 
     log("Checking what's new and what's leaving...")
     arrivals = parse_releases(watchmode.releases(), service_names)

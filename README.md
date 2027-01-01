@@ -143,11 +143,29 @@ OMDb only has the critic score, so both come from [MDBList](https://mdblist.com/
 
 ## Quick filters (phase 5c)
 
-Under All, Shows and Movies is a row of chips: **Anything**, **Documentary**, **Sports**, **Music** and **Feel-good**. Each chip shows the best picks of that kind, ranked the same way as always.
+Under All, Shows and Movies is a row of chips: **Anything**, **One of a kind** (below), **Documentary**, **Sports**, **Music** and **Feel-good**. Each chip shows the best picks of that kind, ranked the same way as always.
 
 A title fits a chip if it has one of the chip's genres, or a TMDB keyword with one of the chip's words in it. "Feel-good" also skips anything tagged Crime, Horror, Thriller or War.
 
 **Your change for this phase:** the chips are defined in `QUICK_FILTERS` in `next_up/config.py`. Add one (say, "True crime" or "Space"), and it appears on your phone after the next nightly run.
+
+## One of a kind
+
+Some titles don't feel like anything else. The **One of a kind** chip on Tonight's picks collects them, and each card says what makes it special. A second row of chips lets you explore by style:
+
+| Style | For example |
+|---|---|
+| Everyday magic | Small Prophets |
+| Knows it's a story | Interior Chinatown |
+| Real life as an experiment | The Rehearsal |
+| Plays by its own rules | Being John Malkovich |
+| Made like nothing else | Boyhood |
+
+- **The list is chosen by hand**, in `next_up/one_of_a_kind.py`, because no score or keyword can spot this. The order is still yours: same ranking as every other pick.
+- **Only what you can stream.** Each night the job checks every title on TMDB (its streaming data comes from JustWatch). Titles on your services join the catalog, so search and Ask Next Up can find them too, even when they're not popular enough for the nightly top 250. The rest wait, and appear if they ever arrive.
+- **Saved titles stay** and say "On My list." Rated and dismissed ones go.
+
+**Your change for this phase:** add a title that felt like nothing else to `TITLES` in `next_up/one_of_a_kind.py`, with your own sentence on why.
 
 ## Smarter taste (phase 7a)
 
@@ -204,7 +222,7 @@ Next Up is also a **connector for the Claude app**, a small MCP server inside th
 
 | Tool | What it does |
 |---|---|
-| `get_tonights_picks` | Your ranked picks, optionally shows or movies only, or one quick filter |
+| `get_tonights_picks` | Your ranked picks, optionally shows or movies only, or one quick filter, including One of a kind |
 | `search_catalog` | Searches everything on your services by title, genres, keywords and description, with filters for service, release year and movie length |
 | `get_surprises` | Titles just outside your usual taste (taste rank 50 to 150) that critics love |
 | `get_my_taste` | What you loved, liked, found meh or bailed on, and genres you turned down |
@@ -291,4 +309,4 @@ I'm a product leader learning to build. An AI coding agent (Claude) writes most 
 
 ## Data credits
 
-Titles and posters from [TMDB](https://www.themoviedb.org/). Score data from [OMDb](https://www.omdbapi.com/) and [MDBList](https://mdblist.com/). Streaming data from [Watchmode](https://api.watchmode.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+Titles and posters from [TMDB](https://www.themoviedb.org/). Score data from [OMDb](https://www.omdbapi.com/) and [MDBList](https://mdblist.com/). Streaming data from [Watchmode](https://api.watchmode.com/) and, through TMDB, [JustWatch](https://www.justwatch.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.

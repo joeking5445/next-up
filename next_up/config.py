@@ -16,6 +16,16 @@ MY_SERVICES = {
     "Prime Video": 26,
 }
 
+# TMDB's ids for the same services, used to check where a One of a kind title
+# streams. Some services have a second id for their plan with ads.
+PROVIDER_IDS = {
+    "HBO Max": [1899],
+    "Apple TV": [350],
+    "Netflix": [8, 1796],
+    "Peacock": [386, 387],
+    "Prime Video": [9, 2100],
+}
+
 # How many titles the tap grid shows in each round.
 GRID_SIZE = 24
 

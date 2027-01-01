@@ -18,8 +18,8 @@ from pathlib import Path
 
 from next_up import db
 from next_up.candidates import build_grid
-from next_up.config import QUICK_FILTERS
-from next_up.filters import chips
+from next_up.config import PICKS_COUNT, QUICK_FILTERS
+from next_up.filters import ONE_OF_A_KIND, chips
 from next_up.picks import add_details, build_picks, rt_scores, score_label
 from next_up.tmdb import TmdbClient
 
@@ -104,12 +104,14 @@ class Handler(BaseHTTPRequestHandler):
             kind = query.get("kind", [None])[0]
             kind = kind if kind in ("tv", "movie") else None
             filter_key = query.get("filter", [None])[0]
-            filter_key = filter_key if filter_key in QUICK_FILTERS else None
+            filter_key = filter_key if filter_key in QUICK_FILTERS or filter_key == ONE_OF_A_KIND else None
             if not db.catalog_with_services(self.conn):
                 return self.send(200, {"picks": [], "needs_sync": True,
                                        "message": "No titles from your services yet. In the terminal, run: python -m next_up.sync"})
             try:
-                return self.send(200, {"picks": build_picks(self.conn, self.client, VIEWER, kind=kind, filter_key=filter_key)})
+                return self.send(200, {"picks": build_picks(
+                    self.conn, self.client, VIEWER, kind=kind, filter_key=filter_key,
+                    count=None if filter_key == ONE_OF_A_KIND else PICKS_COUNT)})
             except OSError as error:
                 return self.send(502, {"error": f"Couldn't get recommendations from TMDB. Check TMDB_API_KEY. ({error})"})
         if self.path == "/":

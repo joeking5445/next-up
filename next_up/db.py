@@ -36,6 +36,7 @@ Details (phase 5b), filled by the nightly job:
 - quick_filters: the filter chips, copied from config.py each night
 - taste_words: the genres and keywords you can give as a reason, with how
   many titles on your services have each one
+- one_of_a_kind: titles unlike anything else, and what makes each one special
 
 Every table uses the same (kind, tmdb_id) pair to name a title, which is
 what lets phase 4 match your ratings to what's streaming.
@@ -196,6 +197,14 @@ CREATE TABLE IF NOT EXISTS taste_words (
     label TEXT NOT NULL,
     titles INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS one_of_a_kind (
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    style TEXT NOT NULL,
+    style_position INTEGER NOT NULL,
+    why TEXT NOT NULL,
+    PRIMARY KEY (kind, tmdb_id)
+);
 CREATE TABLE IF NOT EXISTS sync_runs (
     finished_at TEXT NOT NULL,
     watchmode_requests INTEGER NOT NULL,
@@ -326,6 +335,24 @@ def replace_service_titles(conn, service, titles):
             (title["kind"], title["tmdb_id"], service),
         )
     conn.commit()
+
+
+def add_to_services(conn, title, services):
+    """Add a title to services the sync found it missing from, such as one that
+    isn't popular enough for Watchmode's list."""
+    save_title(conn, title)
+    conn.execute(
+        """INSERT INTO catalog (kind, tmdb_id, imdb_id, title, year) VALUES (:kind, :tmdb_id, :imdb_id, :title, :year)
+           ON CONFLICT (kind, tmdb_id) DO UPDATE SET imdb_id = COALESCE(catalog.imdb_id, excluded.imdb_id)""",
+        {field: title.get(field) for field in ("kind", "tmdb_id", "imdb_id", "title", "year")},
+    )
+    conn.executemany("INSERT OR IGNORE INTO availability (kind, tmdb_id, service) VALUES (?, ?, ?)",
+                     [(title["kind"], title["tmdb_id"], service) for service in services])
+    conn.commit()
+
+
+def on_services(conn, kind, tmdb_id):
+    return conn.execute("SELECT 1 FROM availability WHERE kind = ? AND tmdb_id = ?", (kind, tmdb_id)).fetchone() is not None
 
 
 def drop_services_not_in(conn, services):
@@ -516,6 +543,20 @@ def save_grid_queue(conn, titles):
         [(n, t["kind"], t["tmdb_id"], t["title"], t.get("year"), t.get("poster_url")) for n, t in enumerate(titles)],
     )
     conn.commit()
+
+
+def save_one_of_a_kind(conn, titles):
+    conn.execute("DELETE FROM one_of_a_kind")
+    conn.executemany(
+        """INSERT OR IGNORE INTO one_of_a_kind (kind, tmdb_id, style, style_position, why)
+           VALUES (:kind, :tmdb_id, :style, :style_position, :why)""", titles)
+    conn.commit()
+
+
+def one_of_a_kind(conn):
+    """{(kind, tmdb_id): {"style": ..., "why": ...}} for the ones on your services."""
+    return {(row["kind"], row["tmdb_id"]): {"style": row["style"], "style_position": row["style_position"], "why": row["why"]}
+            for row in conn.execute("SELECT * FROM one_of_a_kind")}
 
 
 # Dismissals and My list (phase 5a) ------------------------------------------

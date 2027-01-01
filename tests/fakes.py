@@ -14,6 +14,13 @@ class FakeTmdb:
         tmdb_id = self.ids.setdefault(title, 1000 + len(self.ids))
         return {"kind": kind, "tmdb_id": tmdb_id, "title": title, "year": str(year) if year else None, "poster_url": None}
 
+    def search(self, title, kind, year):
+        # Nothing to find unless a test fills in self.found: {name: [titles]}
+        return getattr(self, "found", {}).get(title, [])
+
+    def providers(self, kind, tmdb_id):
+        return getattr(self, "provider_ids", {}).get(tmdb_id, [])
+
     def recommendations(self, title):
         self.rec_calls = getattr(self, "rec_calls", 0) + 1
         return self.recs.get(title["title"], [])
