@@ -96,6 +96,8 @@
   .pick h3 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
   .pick p { margin: 0 0 6px; font-size: 14px; }
   .rank { color: var(--muted); font-weight: 400; }
+  /* JOE'S CHANGE: the trophy is an emoji, "\1F3C6". Try "\2B50" for a star. */
+  .award::before { content: "\1F3C6\00A0"; content: "\1F3C6\00A0" / ""; }
   .service { font-size: 13px; color: var(--accent); }
   .error { color: var(--error); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
@@ -183,7 +185,7 @@
   <div id="view"></div>
   <p class="error" id="error"></p>
   <section id="taste"></section>
-  <footer>Titles and posters from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from Watchmode and JustWatch. Scores from OMDb and MDBList.</footer>
+  <footer>Titles and posters from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from Watchmode and JustWatch. Scores and awards from OMDb and MDBList.</footer>
 </main>
 <!-- JOE'S CHANGE: the word under each icon is the line after its picture.
      Try "Discover" in place of "Explore". Short words fit best. -->
@@ -361,6 +363,7 @@
     if (title.why) panel.append(special(title));
     if (title.reason) panel.append(el("p", { class: "fit" }, title.reason));
     if (title.scores) panel.append(el("p", { class: "muted" }, title.scores));
+    if (title.awards) panel.append(el("p", { class: "muted award" }, title.awards));
     const links = el("div", { class: "actions" });
     if (title.trailer_url) links.append(el("a", { class: "ghost", href: title.trailer_url, target: "_blank", rel: "noopener" }, "Watch trailer"));
     if (title.imdb_url) links.append(el("a", { class: "ghost", href: title.imdb_url, target: "_blank", rel: "noopener" }, "IMDb page"));
@@ -896,6 +899,7 @@
       // Ask can come back without a reason, and an empty box would look broken.
       ...(pick.reason ? [el("p", { class: "fit" }, pick.reason)] : []),
       el("p", { class: "below" }, pick.rt_scores),
+      ...(pick.award ? [el("p", { class: "below award" }, pick.award)] : []),
     );
     const actions = el("div", { class: "actions" });
     const save = el("button", { class: "ghost", type: "button" }, "Save to My list");
@@ -1033,6 +1037,7 @@
       info.append(opensSheet(title, item), el("p", { class: "service" }, item.services || "Not in this week's catalog"));
       info.append(genreTags(item), shortAbout(item));
       info.append(el("p", { class: "below" }, item.rt_scores));
+      if (item.award) info.append(el("p", { class: "below award" }, item.award));
       if (item.leaving_date) info.append(el("p", { class: "warn" }, `May leave by ${item.leaving_date}`));
       const actions = el("div", { class: "actions" });
       const watched = el("button", { class: "ghost", type: "button" }, "Watched it");

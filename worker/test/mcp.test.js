@@ -121,6 +121,22 @@ test("both Rotten Tomatoes scores reach Claude, from search and My list", async 
   assert.equal(found.scores, "RT critics: no score, RT audience: no score, IMDb 8.2");
 });
 
+test("a big win is on the card, and the whole awards summary is in the details and reaches Claude", async () => {
+  const db = seeded();
+  db.sqlite.exec(`
+    UPDATE catalog SET awards = 'Won 1 Primetime Emmy. 9 wins & 40 nominations total' WHERE tmdb_id = 3;
+    UPDATE catalog SET awards = 'Nominated for 1 Primetime Emmy. 2 wins total' WHERE tmdb_id = 1;`);
+  const [won, nominated] = (await picks(db, null, null)).picks;
+  assert.equal(won.award, "Won 1 Primetime Emmy");
+  assert.equal(won.awards, "Won 1 Primetime Emmy. 9 wins & 40 nominations total");
+  assert.equal(nominated.award, null);
+  assert.equal(nominated.awards, "Nominated for 1 Primetime Emmy. 2 wins total");
+  await runTool("save_to_my_list", { kind: "tv", tmdb_id: 3 }, db);
+  assert.equal((await watchlist(db)).items[0].award, "Won 1 Primetime Emmy");
+  const { results: [found] } = await runTool("search_catalog", { query: "nfl" }, db);
+  assert.match(found.awards, /^Nominated/);
+});
+
 test("cards for shows and movies carry only Rotten Tomatoes, and the full line has the rest", async () => {
   const db = seeded();
   db.sqlite.exec("UPDATE catalog SET rt_audience_score = 84, rt_checked_at = 'x' WHERE tmdb_id = 3");

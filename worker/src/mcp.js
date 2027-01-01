@@ -275,7 +275,7 @@ async function findTitle(db, args) {
 
 // Only the fields that help Claude answer, with empty ones left out.
 function forClaude(row) {
-  const keep = ["kind", "tmdb_id", "title", "year", "services", "length", "genres", "overview", "style", "why", "reason", "scores",
+  const keep = ["kind", "tmdb_id", "title", "year", "services", "length", "genres", "overview", "style", "why", "reason", "scores", "awards",
     "my_rating", "leaving_date", "trailer_url", "imdb_url"];
   return Object.fromEntries(keep.filter((k) => row[k] != null && row[k] !== "").map((k) => [k, row[k]]));
 }

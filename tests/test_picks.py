@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from next_up import db
-from next_up.picks import (build_picks, final_score, is_fresh, quality, rank, reason, refresh_links,
+from next_up.picks import (award_line, build_picks, final_score, is_fresh, quality, rank, reason, refresh_links,
                            rt_scores, score_label, taste_match)
 from tests.fakes import FakeTmdb, show
 
@@ -64,6 +64,11 @@ class WordsTest(unittest.TestCase):
     def test_score_label(self):
         self.assertEqual(score_label(catalog_title(1, rt=94, imdb=85)),
                          "RT critics 94%, RT audience: not checked yet, IMDb 8.5")
+
+    def test_card_names_only_a_big_award_that_was_won(self):
+        for awards, line in [("Won 4 Oscars. 157 wins & 220 nominations total", "Won 4 Oscars"),
+                             ("Nominated for 1 Oscar. 3 wins total", None), ("3 wins & 5 nominations", None), (None, None)]:
+            self.assertEqual(award_line({"awards": awards}), line)
 
     def test_score_label_always_has_both_rt_scores(self):
         title = {**catalog_title(1, rt=63), "rt_audience_score": 78, "rt_checked_at": "2026-12-26"}

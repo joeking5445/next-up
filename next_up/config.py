@@ -39,9 +39,14 @@ MAX_TASTE_DRIVERS = 12
 TITLES_PER_SERVICE = 250
 
 # Most score lookups per sync. OMDb's free plan allows 1,000 a day, so this
-# leaves room to run the sync more than once. Titles already scored are
-# never looked up again.
+# leaves room to run the sync more than once. The same lookup brings back
+# a title's awards.
 SCORE_LOOKUPS_PER_SYNC = 400
+
+# YOUR CHANGE (awards): how many days before a title's awards, IMDb and
+# Metacritic scores are checked again, so new wins show up. A smaller number
+# finds them sooner and uses more lookups.
+AWARDS_RECHECK_DAYS = 60
 
 # Both Rotten Tomatoes scores come from MDBList. Its free plan allows 1,000
 # lookups a day, so this leaves a little room.

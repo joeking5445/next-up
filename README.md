@@ -150,6 +150,16 @@ OMDb only has the critic score, so both come from [MDBList](https://mdblist.com/
 
 **Your change for this phase:** `RT_RECHECK_DAYS` in `next_up/config.py` sets how often scores are checked again.
 
+## Awards
+
+If a title won a big award, the card says so right after the Rotten Tomatoes scores: "Won 4 Oscars." Tapping **more** shows the whole summary, including nominations and smaller awards.
+
+The summary comes from OMDb, in the same lookup as the scores, so there's no new key. OMDb names only a title's biggest award and counts the rest. Awards don't change the ranking.
+
+Your current picks and My list are looked up first. At up to 400 lookups a night, the whole catalog takes a few nights.
+
+**Your change for this feature:** `AWARDS_RECHECK_DAYS` in `next_up/config.py` sets how often awards are checked again.
+
 ## Quick filters (phase 5c)
 
 Under All, Shows and Movies is a row of chips: **Anything**, **Documentary**, **Sports**, **Music** and **Feel-good**. Each chip shows the best picks of that kind, ranked the same way as always.
@@ -289,7 +299,7 @@ A new rating hides that title right away; the order of picks is recalculated ove
 | Data jobs and scoring | Python (standard library) | Easy to read, and the main language for data and AI work |
 | Availability, new and leaving | Watchmode API | Covers new releases, leaving dates and daily change feeds |
 | Taste data and posters | TMDB API | Genres, keywords, similar titles |
-| Scores | OMDb API | Rotten Tomatoes critics, IMDb and Metacritic in one call |
+| Scores and awards | OMDb API | Rotten Tomatoes critics, IMDb, Metacritic and an awards summary in one call |
 | Both Rotten Tomatoes scores | MDBList API | Has the audience score, which OMDb doesn't |
 | Local database | SQLite (built into Python) | Same engine as Cloudflare D1, so the data moves over as is |
 | Website and database | Cloudflare Workers (JavaScript) and D1 | Free tier, works on laptop and phone, ranking stays in Python |
@@ -319,4 +329,4 @@ I'm a product leader learning to build. An AI coding agent (Claude) writes most 
 
 ## Data credits
 
-Titles and posters from [TMDB](https://www.themoviedb.org/). Score data from [OMDb](https://www.omdbapi.com/) and [MDBList](https://mdblist.com/). Streaming data from [Watchmode](https://api.watchmode.com/) and, through TMDB, [JustWatch](https://www.justwatch.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+Titles and posters from [TMDB](https://www.themoviedb.org/). Score and awards data from [OMDb](https://www.omdbapi.com/) and [MDBList](https://mdblist.com/). Streaming data from [Watchmode](https://api.watchmode.com/) and, through TMDB, [JustWatch](https://www.justwatch.com/). This product uses the TMDB API but is not endorsed or certified by TMDB.

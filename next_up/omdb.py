@@ -1,4 +1,5 @@
-"""Talk to OMDb, a free service with IMDb, Rotten Tomatoes and Metacritic scores.
+"""Talk to OMDb, a free service with IMDb, Rotten Tomatoes and Metacritic scores,
+and a one-line awards summary.
 
 Two jobs, kept separate on purpose:
 - fetch_title() goes over the internet and returns OMDb's raw answer.
@@ -9,6 +10,7 @@ example answer, without calling the internet or using a key.
 """
 
 import json
+import re
 import urllib.parse
 import urllib.request
 
@@ -41,6 +43,18 @@ def extract_scores(record):
         if short_name:
             scores[short_name] = rating.get("Value")
     return scores
+
+
+def extract_awards(record):
+    """OMDb's awards summary, such as "Won 4 Oscars. 157 wins & 220 nominations total".
+
+    None when it has none. OMDb names only a title's biggest award.
+    """
+    text = (record.get("Awards") or "").strip()
+    if not text or text == "N/A":
+        return None
+    # In case the two halves arrive run together, as in "Award5 wins".
+    return re.sub(r"(?<=[a-z])(?=\d+ (?:win|nomination))", ". ", text)
 
 
 def fetch_by_imdb_id(imdb_id, api_key):

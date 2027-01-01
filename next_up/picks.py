@@ -28,6 +28,7 @@ keywords and crowded out the strong links.
 """
 
 import os
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -132,6 +133,16 @@ def score_label(title):
     return ", ".join(parts)
 
 
+def award_line(title):
+    """The big award a title won, such as "Won 4 Oscars", or None. This is on the card.
+
+    Nominations and smaller awards are left for the details sheet.
+    Same as awardLine() in worker/src/data.js.
+    """
+    won = re.match(r"Won \d+ [^.]+", title.get("awards") or "")
+    return won.group() if won else None
+
+
 def genre_list(title):
     return [g.strip() for g in (title.get("genres") or "").split(",") if g.strip()]
 
@@ -172,6 +183,7 @@ def rank(catalog, links, excluded, weights=SCORE_WEIGHTS, kind=None, count=PICKS
             "reason": reason(because, profile_score, top, profile.said(title) if profile else ()),
             "scores": score_label(title),
             "rt_scores": rt_scores(title),
+            "award": award_line(title),
         })
     picks.sort(key=lambda p: (-p["score"], -p["quality"], p["title"]))
     return picks[:count]

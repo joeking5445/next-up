@@ -2,7 +2,7 @@
 
 import unittest
 
-from next_up.omdb import extract_scores
+from next_up.omdb import extract_awards, extract_scores
 from next_up.seeds import SEED_TITLES, VALID_RATINGS
 
 MOVIE_ANSWER = {
@@ -44,6 +44,20 @@ class ExtractScoresTest(unittest.TestCase):
     def test_unknown_sources_are_ignored(self):
         answer = {"Ratings": [{"Source": "Some Other Site", "Value": "5 stars"}]}
         self.assertNotIn("Some Other Site", extract_scores(answer))
+
+
+class ExtractAwardsTest(unittest.TestCase):
+    def test_summary_is_kept_as_is(self):
+        text = "Won 4 Oscars. 157 wins & 220 nominations total"
+        self.assertEqual(extract_awards({"Awards": text}), text)
+
+    def test_run_together_halves_are_split(self):
+        self.assertEqual(extract_awards({"Awards": "Won 1 BAFTA Award5 wins & 3 nominations total"}),
+                         "Won 1 BAFTA Award. 5 wins & 3 nominations total")
+
+    def test_no_awards(self):
+        for record in ({}, {"Awards": "N/A"}, {"Awards": ""}, {"Awards": None}):
+            self.assertIsNone(extract_awards(record))
 
 
 class SeedTitlesTest(unittest.TestCase):

@@ -14,8 +14,8 @@ const MOST_ONE_OF_A_KIND = 200;
 // The detail columns the page shows, from the nightly job's TMDB lookups.
 const DETAILS = "td.overview, td.genres, td.trailer_key, td.imdb_id, td.length";
 
-// The columns scoreText() needs, from the catalog table as "c".
-export const SCORES = "c.rt_score, c.rt_audience_score, c.rt_checked_at, c.imdb_score, c.metacritic_score";
+// The columns scoreText() and awardLine() need, from the catalog table as "c".
+export const SCORES = "c.rt_score, c.rt_audience_score, c.rt_checked_at, c.imdb_score, c.metacritic_score, c.awards";
 
 export async function filters(db) {
   const { results } = await db.prepare("SELECT key, label FROM quick_filters ORDER BY position").all();
@@ -51,7 +51,7 @@ export async function picks(db, kind, filter, limit = null) {
   }
   // Scores are read from the catalog, not the text saved with the pick, so a
   // change to how they're worded shows up without waiting for a nightly run.
-  return { picks: results.map((row) => withLinks({ ...row, scores: scoreText(row), rt_scores: rtScores(row) })) };
+  return { picks: results.map((row) => withLinks({ ...row, scores: scoreText(row), rt_scores: rtScores(row), award: awardLine(row) })) };
 }
 
 export async function grid(db) {
@@ -115,7 +115,7 @@ export async function watchlist(db) {
      WHERE w.viewer = ? ORDER BY w.added_at DESC`,
   ).bind(VIEWER).all();
   // A title that was never in the catalog has never had its scores looked up.
-  return { items: results.map((row) => withLinks({ ...row, scores: row.in_catalog ? scoreText(row) : null, rt_scores: rtScores(row) })) };
+  return { items: results.map((row) => withLinks({ ...row, scores: row.in_catalog ? scoreText(row) : null, rt_scores: rtScores(row), award: awardLine(row) })) };
 }
 
 // One Rotten Tomatoes score, or a plain note that there isn't one.
@@ -131,6 +131,13 @@ export function rtScores(row) {
     rtText("RT critics", row.rt_score, row.rt_checked_at),
     rtText("RT audience", row.rt_audience_score, row.rt_checked_at),
   ].join(", ");
+}
+
+// The big award a title won, such as "Won 4 Oscars", or null. This is on the
+// card. Nominations and smaller awards are left for the details sheet.
+// Same as award_line() in next_up/picks.py.
+export function awardLine(row) {
+  return /^Won \d+ [^.]+/.exec(row.awards || "")?.[0] ?? null;
 }
 
 // Every score as one line, Rotten Tomatoes first, such as
@@ -157,7 +164,7 @@ export async function titleCards(db, keys) {
        FROM catalog c LEFT JOIN title_details td ON td.kind = c.kind AND td.tmdb_id = c.tmdb_id
        WHERE c.kind = ? AND c.tmdb_id = ?`,
     ).bind(kind, tmdb_id).first();
-    if (row) cards.push(withLinks({ ...row, scores: scoreText(row), rt_scores: rtScores(row) }));
+    if (row) cards.push(withLinks({ ...row, scores: scoreText(row), rt_scores: rtScores(row), award: awardLine(row) }));
   }
   return cards;
 }
@@ -181,7 +188,7 @@ export async function surprises(db, kind, limit) {
        AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.viewer = ?1 AND w.kind = p.kind AND w.tmdb_id = p.tmdb_id)
      ORDER BY RANDOM() LIMIT ?5`,
   ).bind(VIEWER, SURPRISE_RANKS[0] - 1, SURPRISE_RANKS[1] - 1, kind, limit).all();
-  return results.map((row) => withLinks({ ...row, scores: scoreText(row), rt_scores: rtScores(row) }));
+  return results.map((row) => withLinks({ ...row, scores: scoreText(row), rt_scores: rtScores(row), award: awardLine(row) }));
 }
 
 // Hide a title, and turn down its genres if any were picked. Returns only the

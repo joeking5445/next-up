@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS catalog (
     scores_checked_at TEXT,
     rt_audience_score INTEGER,
     rt_checked_at TEXT,
+    awards TEXT,
+    awards_checked_at TEXT,
     PRIMARY KEY (kind, tmdb_id)
 );
 CREATE TABLE IF NOT EXISTS availability (
