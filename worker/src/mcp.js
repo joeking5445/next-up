@@ -29,12 +29,12 @@ export const TOOLS = [
   {
     name: "get_tonights_picks",
     title: "Tonight's picks",
-    description: "The user's top picks from their streaming services, ranked by quality and taste, each with the reason it was picked. Optionally only shows or movies, or one quick filter (documentary, sports, music, feel_good).",
+    description: "The user's top picks from their streaming services, ranked by quality and taste, each with the reason it was picked. Optionally only shows or movies, or one quick filter (documentary, sports, music, feel_good, one_of_a_kind). Use one_of_a_kind when the user wants something unlike anything else: it returns hand-picked titles, each with its style and what makes it special.",
     inputSchema: {
       type: "object",
       properties: {
         kind: { type: "string", enum: KINDS, description: "Only shows (tv) or only movies" },
-        filter: { type: "string", description: "A quick filter key, such as documentary, sports, music or feel_good" },
+        filter: { type: "string", description: "A quick filter key, such as documentary, sports, music, feel_good or one_of_a_kind" },
         limit: { type: "integer", minimum: 1, maximum: 25, description: "How many picks, 10 if left out" },
       },
     },
@@ -275,7 +275,7 @@ async function findTitle(db, args) {
 
 // Only the fields that help Claude answer, with empty ones left out.
 function forClaude(row) {
-  const keep = ["kind", "tmdb_id", "title", "year", "services", "length", "genres", "overview", "reason", "scores",
+  const keep = ["kind", "tmdb_id", "title", "year", "services", "length", "genres", "overview", "style", "why", "reason", "scores",
     "my_rating", "leaving_date", "trailer_url", "imdb_url"];
   return Object.fromEntries(keep.filter((k) => row[k] != null && row[k] !== "").map((k) => [k, row[k]]));
 }
