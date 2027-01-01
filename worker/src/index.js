@@ -4,6 +4,7 @@
 // and answers the same four questions, reading from the D1 database that
 // the nightly job fills:
 //   GET  /api/picks    tonight's picks, minus anything you've rated since
+//   GET  /api/surprises  titles just outside your usual taste, different each time
 //   GET  /api/filters  the quick filter chips
 //   GET  /api/grid     the next tap-grid titles, minus anything answered
 //   GET  /api/profile  your rating counts and the titles steering picks
@@ -29,7 +30,7 @@ import {
   validateKey, validateReasons, validateUndo,
 } from "./logic.js";
 import {
-  VIEWER, dismissTitle, filters, grid, picks, profile, reasonsFor, saveReasons, saveTitle, tasteWords,
+  PICKS_SHOWN, VIEWER, dismissTitle, filters, grid, picks, profile, reasonsFor, saveReasons, saveTitle, surprises, tasteWords,
   undoDismissal, watchlist,
 } from "./data.js";
 import { starters, tasteWeb } from "./web.js";
@@ -87,6 +88,10 @@ export default {
       if (url.pathname === "/" && request.method === "GET") return html(PAGE);
       if (url.pathname === "/api/picks") {
         return json(await picks(env.DB, url.searchParams.get("kind"), url.searchParams.get("filter")));
+      }
+      if (url.pathname === "/api/surprises") {
+        const kind = url.searchParams.get("kind");
+        return json({ picks: await surprises(env.DB, kind === "tv" || kind === "movie" ? kind : null, PICKS_SHOWN) });
       }
       if (url.pathname === "/api/filters") return json(await filters(env.DB));
       if (url.pathname === "/api/ask" && request.method === "POST") return askNextUp(request, env);

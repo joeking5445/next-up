@@ -181,7 +181,7 @@ export async function surprises(db, kind, limit) {
        AND NOT EXISTS (SELECT 1 FROM watchlist w WHERE w.viewer = ?1 AND w.kind = p.kind AND w.tmdb_id = p.tmdb_id)
      ORDER BY RANDOM() LIMIT ?5`,
   ).bind(VIEWER, SURPRISE_RANKS[0] - 1, SURPRISE_RANKS[1] - 1, kind, limit).all();
-  return results.map((row) => withLinks({ ...row, scores: scoreText(row) }));
+  return results.map((row) => withLinks({ ...row, scores: scoreText(row), rt_scores: rtScores(row) }));
 }
 
 // Hide a title, and turn down its genres if any were picked. Returns only the
