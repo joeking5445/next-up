@@ -202,6 +202,28 @@ export async function dismissTitle(db, item) {
   return item.genres.filter((genre) => !already.has(genre));
 }
 
+// How a title stood before a new rating, so Back can restore it.
+export async function beforeRating(db, item) {
+  const key = [VIEWER, item.kind, item.tmdb_id];
+  const rated = await db.prepare("SELECT rating FROM ratings WHERE viewer = ? AND kind = ? AND tmdb_id = ?").bind(...key).first();
+  const listed = await db.prepare("SELECT added_at FROM watchlist WHERE viewer = ? AND kind = ? AND tmdb_id = ?").bind(...key).first();
+  return { rating: rated?.rating ?? null, list_added_at: listed?.added_at ?? null };
+}
+
+// Put the title back as it was, including its place on My list.
+export async function undoRating(db, item) {
+  const key = [VIEWER, item.kind, item.tmdb_id];
+  const { rating, list_added_at: addedAt } = item.before;
+  const statements = [rating
+    ? db.prepare("UPDATE ratings SET rating = ? WHERE viewer = ? AND kind = ? AND tmdb_id = ?").bind(rating, ...key)
+    : db.prepare("DELETE FROM ratings WHERE viewer = ? AND kind = ? AND tmdb_id = ?").bind(...key)];
+  if (addedAt) {
+    statements.push(db.prepare("INSERT OR IGNORE INTO watchlist (viewer, kind, tmdb_id, added_at) VALUES (?, ?, ?, ?)")
+      .bind(...key, addedAt));
+  }
+  await db.batch(statements);
+}
+
 // Same as undo_dismissal() in next_up/db.py.
 export async function undoDismissal(db, item) {
   await db.batch([

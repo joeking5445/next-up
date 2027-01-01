@@ -61,6 +61,18 @@ function checkGenres(genres) {
   return genres;
 }
 
+// Taking a rating back: the title, and how things stood before it, as
+// saveRatings in index.js reported them. Null means "wasn't rated" or
+// "wasn't on My list".
+export function validateRatingUndo(body) {
+  const before = body?.before || {};
+  const rating = before.rating ?? null;
+  const addedAt = before.list_added_at ?? null;
+  if (rating !== null && !STORED_RATINGS.has(rating)) throw new Error(`Unknown rating: ${rating}`);
+  if (addedAt !== null && (typeof addedAt !== "string" || Number.isNaN(Date.parse(addedAt)))) throw new Error("That isn't a date");
+  return { ...validateTitle(body), before: { rating, list_added_at: addedAt } };
+}
+
 // What you liked about a title: a short list of features, such as
 // "kw:heist" or "genre:Comedy". data.js then checks that each one is real.
 export const MOST_REASONS = 10;
