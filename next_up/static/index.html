@@ -83,8 +83,16 @@
   .count b { display: block; font-size: 24px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 16px; }
   .chip { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
-  .pick { display: grid; grid-template-columns: 96px 1fr; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
-  .pick img, .pick .noposter { width: 96px; border-radius: 8px; }
+  /* The poster floats, so text sits beside it and then uses the whole card once
+     it runs past the bottom. flow-root keeps a short card as tall as its poster.
+     JOE'S CHANGE: --poster is how wide the poster is. Try 80px or 110px. */
+  .pick { --poster: 96px; display: flow-root; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .pick img, .pick .noposter { float: left; width: var(--poster); margin: 0 14px 6px 0; border-radius: 8px; }
+  /* These always start below the poster, at full width. Otherwise a line like
+     the scores could begin beside the poster and finish under it. */
+  .pick .below, .pick .special, .pick .actions, .pick .rates, .pick .reasons { clear: both; }
+  /* Buttons share the row evenly, and are trimmed so a set fits on one line. */
+  .pick .actions .ghost, .pick .rates .ghost { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px; font-size: 14px; }
   .pick h3 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
   .pick p { margin: 0 0 6px; font-size: 14px; }
   .rank { color: var(--muted); font-weight: 400; }
@@ -879,8 +887,8 @@
       genreTags(pick),
       ...(pick.why ? [special(pick)] : []),
       shortAbout(pick),
-      el("p", {}, pick.reason),
-      el("p", {}, pick.rt_scores),
+      el("p", { class: "below" }, pick.reason),
+      el("p", { class: "below" }, pick.rt_scores),
     );
     const actions = el("div", { class: "actions" });
     const save = el("button", { class: "ghost", type: "button" }, "Save to My list");
@@ -1017,7 +1025,7 @@
       if (item.year) title.append(el("span", { class: "year" }, item.year));
       info.append(opensSheet(title, item), el("p", { class: "service" }, item.services || "Not in this week's catalog"));
       info.append(genreTags(item), shortAbout(item));
-      info.append(el("p", {}, item.rt_scores));
+      info.append(el("p", { class: "below" }, item.rt_scores));
       if (item.leaving_date) info.append(el("p", { class: "warn" }, `May leave by ${item.leaving_date}`));
       const actions = el("div", { class: "actions" });
       const watched = el("button", { class: "ghost", type: "button" }, "Watched it");
