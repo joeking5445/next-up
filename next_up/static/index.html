@@ -29,19 +29,29 @@
 </script>
 <style>
   /* Every color in the app is named here once for light and once for dark.
-     --bg is the page behind the cards. --card is the cards, --bar is the menu. */
+     --bg is the page behind the cards. --card is the cards, --bar is the menu,
+     and --pill is behind the menu item you're on. */
   /* JOE'S CHANGE: --bg on the next line is the page color in light mode.
      Try #e8eefb for a soft blue. The tests check that text stays readable. */
-  :root { --bg: #eeecea; --card: #fff; --bar: #fff; --text: #1c1917; --muted: #635d58; --line: #dedad7; --accent: #1d5bdb; --on-accent: #fff; --accent-bg: #e8f0fe; --explore: #04684c; --error: #b91c1c; --warn: #92400e; --bar-shadow: 0 -4px 16px rgba(28, 25, 23, 0.1); color-scheme: light; }
-  :root[data-look="dark"] { --bg: #131110; --card: #211e1c; --bar: #2b2725; --text: #f5f5f4; --muted: #b0a9a4; --line: #3d3835; --accent: #7ab0fb; --on-accent: #10213d; --accent-bg: #1e3350; --explore: #34d399; --error: #fca5a5; --warn: #fbbf24; --bar-shadow: 0 -4px 16px rgba(0, 0, 0, 0.5); color-scheme: dark; }
+  :root { --bg: #eeecea; --card: #fff; --bar: #fff; --pill: #e6e3e1; --text: #1c1917; --muted: #635d58; --line: #dedad7; --accent: #1d5bdb; --on-accent: #fff; --accent-bg: #e8f0fe; --explore: #04684c; --error: #b91c1c; --warn: #92400e; --bar-shadow: 0 6px 24px rgba(28, 25, 23, 0.18); color-scheme: light; }
+  :root[data-look="dark"] { --bg: #131110; --card: #211e1c; --bar: #2b2725; --pill: #453f3b; --text: #f5f5f4; --muted: #b0a9a4; --line: #3d3835; --accent: #7ab0fb; --on-accent: #10213d; --accent-bg: #1e3350; --explore: #34d399; --error: #fca5a5; --warn: #fbbf24; --bar-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-  main { max-width: 960px; margin: 0 auto; padding: 24px 16px calc(96px + env(safe-area-inset-bottom)); }
-  /* The menu stays at the bottom of the screen. The safe-area part keeps it
-     clear of the iPhone's home bar. */
-  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; background: var(--bar); border-top: 1px solid var(--line); box-shadow: var(--bar-shadow); padding: 0 8px env(safe-area-inset-bottom); }
-  nav button { flex: 1; max-width: 160px; min-height: 58px; background: none; border: 0; padding: 7px 0 6px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  nav button.on { color: var(--accent); font-weight: 600; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px calc(112px + env(safe-area-inset-bottom)); }
+  /* The menu floats over the page, set in from the edges. The bottom line
+     keeps it clear of the iPhone's home bar without leaving a big gap. */
+  nav { position: fixed; left: 16px; right: 16px; bottom: max(14px, calc(env(safe-area-inset-bottom) - 12px)); z-index: 5; display: flex; max-width: 440px; margin: 0 auto; padding: 4px; background: var(--bar); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--bar-shadow); }
+  /* See-through only where the browser can also blur what's behind it. Sharp
+     words showing through would make the menu hard to read. */
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (color: color-mix(in srgb, red 50%, transparent)) {
+    nav { background: color-mix(in srgb, var(--bar) 75%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
+  }
+  /* For anyone who has turned see-through effects off on their phone. */
+  @media (prefers-reduced-transparency: reduce) {
+    nav { background: var(--bar); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  nav button { flex: 1; min-width: 0; min-height: 56px; background: none; border: 0; border-radius: 999px; padding: 7px 0 6px; font: inherit; font-size: 12px; font-weight: 500; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  nav button.on { background: var(--pill); color: var(--accent); font-weight: 600; }
   nav svg { display: block; width: 24px; height: 24px; margin: 0 auto 4px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   .look { flex: none; width: 44px; height: 44px; margin: -8px -8px 0 0; padding: 10px; background: none; border: 0; color: var(--muted); cursor: pointer; }
