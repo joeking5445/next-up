@@ -178,6 +178,25 @@ The nightly job builds the list of words. Until it has run once, the question do
 
 **Your change for this phase:** `REASON_BOOST` in `next_up/config.py` sets how much a reason counts.
 
+## My taste web
+
+**Build my taste**, then **See my taste web**, draws your taste with you in the middle and themes on four rings. The closer a theme is, the more you like it.
+
+| Ring | What's on it |
+|---|---|
+| Strongest | Nearly everything you rated here is Loved or Liked, and you've rated several |
+| Like | You usually like these, or named them yourself as a reason |
+| Less so | Mixed ratings, and genres you marked "Not my genre" |
+| Barely explored | Your services have at least 10 titles, and you've rated two or fewer |
+
+- **Bigger circle:** you've rated more titles with that theme.
+- **Solid line:** the same titles of yours have both themes. **Dotted line:** you've hardly rated that theme, so the line shows what it's found with on your services.
+- **Tap a circle** to light up its connections and list its titles. Tap a title to say what you liked about it, and the web redraws with your answer.
+
+A theme's ring comes from its average rating (loved 2, liked 1, meh -1, bailed -2, and reasons count extra), pulled toward zero when there are only a few titles. That's the same formula the ranking uses. If a ring is full, themes you've rated most, rare ones and ones you named go first. The web only exists on the live website, and reads your ratings each time you open it.
+
+**Your change for this phase:** `MOST_PER_RING` in `worker/src/web.js` sets how many circles each ring can hold.
+
 ## Ask Claude about Next Up (phase 8)
 
 Next Up is also a **connector for the Claude app**, a small MCP server inside the website. Ask Claude on your phone, "what should I watch tonight, maybe a music doc?", and Claude reads your picks, your taste and what's streaming through these tools:
