@@ -31,8 +31,8 @@ test("light and dark name the same colors", () => {
   assert.deepEqual(Object.keys(dark), Object.keys(light));
 });
 
-const PAIRS = [["text", "bg"], ["text", "card"], ["muted", "bg"], ["muted", "card"], ["muted", "bar"], ["muted", "line"],
-  ["accent", "bg"], ["accent", "card"], ["accent", "bar"], ["accent", "accent-bg"], ["on-accent", "accent"], ["explore", "bg"],
+const PAIRS = [["text", "bg"], ["text", "card"], ["muted", "bg"], ["muted", "card"], ["text", "bar"], ["muted", "line"],
+  ["accent", "bg"], ["accent", "card"], ["accent", "pill"], ["accent", "accent-bg"], ["on-accent", "accent"], ["explore", "bg"],
   ["error", "bg"], ["warn", "card"]];
 
 for (const [name, colors] of [["light", light], ["dark", dark]]) {
@@ -44,3 +44,15 @@ for (const [name, colors] of [["light", light], ["dark", dark]]) {
     }
   });
 }
+
+// The menu is partly see-through, so check its words against the worst thing
+// that could scroll behind it: pure black in light mode, white in dark mode.
+test("menu words stay readable whatever is behind the menu", () => {
+  const share = Number(page.match(/color-mix\(in srgb, var\(--bar\) (\d+)%/)[1]) / 100;
+  for (const [colors, behind] of [[light, 0], [dark, 255]]) {
+    const bar = colors.bar.length === 4 ? colors.bar.replace(/[0-9a-f]/gi, "$&$&") : colors.bar;
+    const mixed = "#" + bar.slice(1).match(/../g)
+      .map((pair) => Math.round(parseInt(pair, 16) * share + behind * (1 - share)).toString(16).padStart(2, "0")).join("");
+    assert.ok(contrast(colors.text, mixed) >= 4.5, `--text on ${mixed}`);
+  }
+});
