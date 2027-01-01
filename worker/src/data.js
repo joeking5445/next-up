@@ -137,7 +137,7 @@ export function rtScores(row) {
 // card. Nominations and smaller awards are left for the details sheet.
 // Same as award_line() in next_up/picks.py.
 export function awardLine(row) {
-  return /^Won \d+ [^.]+/.exec(row.awards || "")?.[0] ?? null;
+  return /^Won \d+ [^.\d]*[^.\d\s]/.exec(row.awards || "")?.[0] ?? null;
 }
 
 // Every score as one line, Rotten Tomatoes first, such as
