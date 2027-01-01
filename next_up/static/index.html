@@ -62,6 +62,8 @@
   .link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
   .link:hover { text-decoration: underline; }
   .clickable { cursor: pointer; }
+  .pick .special { border-left: 3px solid var(--accent); padding: 2px 0 2px 10px; margin: 8px 0; line-height: 1.45; }
+  .special b { display: block; font-size: 12px; font-weight: 600; color: var(--accent); }
   .sheet { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
   .sheet-panel { background: var(--card); width: 100%; max-width: 640px; max-height: 85vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px 20px 24px; }
   .sheet-grip { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
@@ -124,7 +126,7 @@
   <div id="view"></div>
   <p class="error" id="error"></p>
   <section id="taste"></section>
-  <footer>Titles and posters from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from Watchmode. Scores from OMDb and MDBList.</footer>
+  <footer>Titles and posters from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from Watchmode and JustWatch. Scores from OMDb and MDBList.</footer>
 </main>
 <script>
   const RATINGS = [["loved", "Loved"], ["liked", "Liked"], ["meh", "Meh"], ["bailed", "Bailed"]];
@@ -137,6 +139,7 @@
   let picked = new Set();
   let pickKind = "";
   let pickFilter = "";
+  let pickStyle = "";
   let quickFilters = null;
 
   // Make an element with its text set safely (never HTML from the internet).
@@ -270,6 +273,7 @@
     if (where) panel.append(el("p", { class: "service" }, where));
     panel.append(genreTags(title));
     panel.append(el("p", { class: "about" }, title.overview || "No description yet. It's added after the next nightly update."));
+    if (title.why) panel.append(special(title));
     if (title.reason) panel.append(el("p", {}, title.reason));
     if (title.scores) panel.append(el("p", { class: "muted" }, title.scores));
     const links = el("div", { class: "actions" });
@@ -286,6 +290,13 @@
     document.body.style.overflow = "hidden";
     document.body.append(sheet);
     close.focus();
+  }
+
+  // What makes a One of a kind title special, under the name of its style.
+  function special(title) {
+    const box = el("p", { class: "special" });
+    box.append(el("b", {}, title.style), title.why);
+    return box;
   }
 
   // Tapping the poster or the name opens the details sheet.
@@ -545,17 +556,41 @@
     const moods = el("div", { class: "rates", style: "margin-top:8px" });
     [{ key: "", label: "Anything" }, ...quickFilters].forEach(({ key, label }) => {
       const chip = el("button", { class: "chip-pick" + (pickFilter === key ? " on" : ""), type: "button", "aria-pressed": String(pickFilter === key) }, label);
-      chip.onclick = () => { pickFilter = key; showPicks(); };
+      chip.onclick = () => { pickFilter = key; pickStyle = ""; showPicks(); };
       moods.append(chip);
     });
     const list = el("div", { style: "margin-top:16px" });
-    body.picks.forEach((pick, index) => list.append(pickCard(pick, index + 1)));
+    const handPicked = pickFilter === "one_of_a_kind";
+    const styles = el("div", { class: "rates" });
+    if (handPicked) {
+      subhead.textContent = "Nothing else feels like these. Each one says what makes it special, best fit for you first.";
+      showStyles(body.picks, styles, list);
+    } else body.picks.forEach((pick, index) => list.append(pickCard(pick, index + 1)));
     if (!body.picks.length) {
       list.append(el("p", { class: "muted" }, chosen
-        ? `No ${chosen.label.toLowerCase()} picks yet. New chips fill in after the nightly update.`
+        ? handPicked ? "None to show here yet. They fill in after the nightly update." : `No ${chosen.label.toLowerCase()} picks yet. New chips fill in after the nightly update.`
         : "Nothing to show. Try another filter."));
     }
-    view.replaceChildren(askBox(), kinds, moods, list);
+    view.replaceChildren(askBox(), kinds, moods, ...(handPicked ? [styles] : []), list);
+  }
+
+  // One of a kind: a second row of chips, one for each way of being different.
+  // Tapping one narrows the list right here, with no new request.
+  function showStyles(picks, row, list) {
+    const names = [...new Map(picks.map(pick => [pick.style, pick.style_position]))]
+      .sort((a, b) => a[1] - b[1]).map(([name]) => name);
+    // Switching between Shows and Movies can leave a style with nothing in it.
+    if (!names.includes(pickStyle)) pickStyle = "";
+    const draw = () => {
+      row.replaceChildren(...(names.length ? ["", ...names] : []).map(name => {
+        const on = pickStyle === name;
+        const chip = el("button", { class: "chip-pick" + (on ? " on" : ""), type: "button", "aria-pressed": String(on) }, name || "Every style");
+        chip.onclick = () => { pickStyle = name; draw(); };
+        return chip;
+      }));
+      list.replaceChildren(...picks.filter(pick => !pickStyle || pick.style === pickStyle).map((pick, index) => pickCard(pick, index + 1)));
+    };
+    draw();
   }
 
   // Ask Next Up -------------------------------------------------------------
@@ -639,6 +674,7 @@
       opensSheet(title, pick),
       el("p", { class: "service" }, [pick.services, pick.length].filter(Boolean).join(" \u00b7 ")),
       genreTags(pick),
+      ...(pick.why ? [special(pick)] : []),
       shortAbout(pick),
       el("p", {}, pick.reason),
       el("p", {}, pick.rt_scores),
@@ -697,7 +733,8 @@
       reasons.append(backButton(() => reasons.replaceWith(actions)));
       actions.replaceWith(reasons);
     };
-    actions.append(save, watched, nope);
+    if (pick.saved) actions.append(el("span", { class: "muted", style: "align-self:center;margin:0" }, "On My list"), watched, nope);
+    else actions.append(save, watched, nope);
     info.append(actions);
     card.append(opensSheet(poster(pick), pick), info);
     return card;

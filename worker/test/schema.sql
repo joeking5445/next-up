@@ -138,6 +138,14 @@ CREATE TABLE IF NOT EXISTS taste_words (
     label TEXT NOT NULL,
     titles INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS one_of_a_kind (
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    style TEXT NOT NULL,
+    style_position INTEGER NOT NULL,
+    why TEXT NOT NULL,
+    PRIMARY KEY (kind, tmdb_id)
+);
 CREATE TABLE IF NOT EXISTS sync_runs (
     finished_at TEXT NOT NULL,
     watchmode_requests INTEGER NOT NULL,

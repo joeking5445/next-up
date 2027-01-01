@@ -33,7 +33,7 @@ from datetime import datetime, timedelta, timezone
 
 from next_up import db
 from next_up.config import PICKS_COUNT, PROFILE_WEIGHT, QUICK_FILTERS, SCORE_WEIGHTS
-from next_up.filters import matches
+from next_up.filters import ONE_OF_A_KIND, matches
 from next_up.taste import Profile, label
 from next_up.tmdb import TmdbClient
 
@@ -225,7 +225,16 @@ def build_picks(conn, client, viewer="me", kind=None, weights=SCORE_WEIGHTS, cou
     catalog = add_details(conn, client, db.catalog_with_services(conn))
     rated = add_details(conn, client, db.rated_titles(conn, viewer))
     profile = Profile.build(rated, catalog + rated)
-    if filter_key:
+    if filter_key == ONE_OF_A_KIND:
+        special = db.one_of_a_kind(conn)
+        catalog = [{**title, **special[key]} for title in catalog
+                   if (key := (title["kind"], title["tmdb_id"])) in special]
+        # Titles on My list stay here, so you can see what you've found so far.
+        saved = {(t["kind"], t["tmdb_id"]) for t in db.watchlist_items(conn, viewer)}
+        excluded -= saved
+        for title in catalog:
+            title["saved"] = (title["kind"], title["tmdb_id"]) in saved
+    elif filter_key:
         catalog = [title for title in catalog if matches(title, QUICK_FILTERS[filter_key])]
     return rank(catalog, links, excluded, weights, kind, count, db.disliked_genres(conn, viewer), profile)
 
@@ -237,7 +246,7 @@ def main():
         return 1
     args = sys.argv[1:]
     kind = next((a for a in args if a in ("tv", "movie")), None)
-    filter_key = next((a for a in args if a in QUICK_FILTERS), None)
+    filter_key = next((a for a in args if a in QUICK_FILTERS or a == ONE_OF_A_KIND), None)
     conn = db.connect(os.environ.get("NEXT_UP_DB", db.DEFAULT_PATH))
     if not db.catalog_with_services(conn):
         print("No titles from your services yet. Run the sync first: python -m next_up.sync")

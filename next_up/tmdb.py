@@ -12,6 +12,8 @@ import json
 import urllib.parse
 import urllib.request
 
+from next_up.config import REGION
+
 API_URL = "https://api.themoviedb.org/3"
 POSTER_URL = "https://image.tmdb.org/t/p/w342"
 
@@ -83,6 +85,12 @@ def length_label(payload, kind):
     return f"{seasons} season" + ("s" if seasons > 1 else "")
 
 
+def parse_providers(payload, region):
+    """Services where a title is included in the plan. Renting and buying don't count."""
+    found = (payload.get("results") or {}).get(region) or {}
+    return [p["provider_id"] for way in ("flatrate", "ads") for p in found.get(way, [])]
+
+
 class TmdbClient:
     """Makes the actual calls to TMDB. Tests swap in a fake one."""
 
@@ -105,6 +113,16 @@ class TmdbClient:
         # No year, or the year didn't match anything: search by name alone.
         found = parse_results(self._get(f"/search/{kind}", query=title), kind)
         return found[0] if found else None
+
+    def search(self, title, kind, year):
+        """Every TMDB result for a name, those from that year first."""
+        year_param = "first_air_date_year" if kind == "tv" else "year"
+        return (parse_results(self._get(f"/search/{kind}", query=title, **{year_param: year}), kind)
+                + parse_results(self._get(f"/search/{kind}", query=title), kind))
+
+    def providers(self, kind, tmdb_id, region=REGION):
+        """TMDB's ids for the services that stream a title (its data is from JustWatch)."""
+        return parse_providers(self._get(f"/{kind}/{tmdb_id}/watch/providers"), region)
 
     def recommendations(self, title):
         """Titles TMDB recommends to people who liked this one."""
