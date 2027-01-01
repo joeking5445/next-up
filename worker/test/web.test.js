@@ -1,71 +1,114 @@
-// Tests for the taste web: which themes get in, and how the page lays them out.
+// Tests for the taste web: which ring a theme lands on, and how the page
+// lays the rings out.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildWeb, tasteWeb } from "../src/web.js";
+import { buildWeb, farLinks, tasteWeb } from "../src/web.js";
 import { fakeD1 } from "./d1.js";
 
 const page = readFileSync(new URL("../../next_up/static/index.html", import.meta.url), "utf8");
 const source = page.split("// WEB MATH START")[1].split("// WEB MATH END")[0];
-const { sharedLinks, circleOrder, twoLines } = new Function(`//${source}\nreturn { sharedLinks, circleOrder, twoLines };`)();
+const { placeThemes, overlapArea, twoLines, WEB, RINGS } = new Function(
+  `//${source}\nreturn { placeThemes, overlapArea, twoLines, WEB, RINGS };`)();
 
 let id = 0;
-const title = (rating, genres, keywords, reasons = []) => ({ kind: "tv", tmdb_id: ++id, title: `Show ${id}`, year: "2020", rating, genres, keywords, reasons });
-const word = (feature, titles = 10) => ({ feature, titles });
-const labels = (web) => web.themes.map((theme) => theme.label);
+const title = (rating, genres, keywords = "", reasons = []) => ({ kind: "tv", tmdb_id: ++id, title: `Show ${id}`, year: "2020", rating, genres, keywords, reasons });
+const many = (n, ...args) => Array.from({ length: n }, () => title(...args));
+const word = (feature, titles = 20) => ({ feature, titles });
+const ringOf = (web, label) => web.themes.find((theme) => theme.label === label)?.ring;
 
-test("a theme needs two liked titles, and disliked ones count against it", () => {
-  const words = [word("kw:heist"), word("kw:space"), word("kw:zombie")];
-  const rated = [title("loved", "", "Heist, space"), title("liked", "", "heist, zombie"),
-    title("liked", "", "zombie"), title("bailed", "", "zombie")];
-  const web = buildWeb(rated, words, 1000);
-  assert.deepEqual(labels(web), ["heist"]);
-  assert.deepEqual(web.themes[0].titles, [0, 1]);
-  assert.deepEqual(web.titles.map((t) => t.rating), ["loved", "liked"]);
+test("the more you like a theme, the closer it is", () => {
+  const rated = [...many(5, "loved", "War"), ...many(7, "liked", "Crime"), ...many(3, "meh", "Mystery")];
+  const web = buildWeb(rated, [word("genre:War"), word("genre:Crime"), word("genre:Mystery"), word("genre:Western"), word("genre:Music", 4)]);
+  assert.equal(ringOf(web, "war"), 0);
+  assert.equal(ringOf(web, "crime"), 1);
+  assert.equal(ringOf(web, "mystery"), 2);
+  // Plenty on your services and none rated, against too few to matter.
+  assert.equal(ringOf(web, "western"), 3);
+  assert.equal(ringOf(web, "music"), undefined);
 });
 
-test("words off the known list never show, unless you chose them", () => {
-  const rated = [title("loved", "", "suicide, heist", ["kw:heist"]), title("loved", "", "suicide")];
-  assert.deepEqual(labels(buildWeb(rated, [], 1000)), ["heist"]);
+test("one loved title isn't enough to be close, but two are a start", () => {
+  const words = [word("genre:War"), word("genre:Western")];
+  const web = buildWeb([title("loved", "War"), ...many(2, "loved", "Western")], words);
+  assert.equal(ringOf(web, "war"), 3);
+  assert.equal(ringOf(web, "western"), 1);
 });
 
-test("what you said you like gets a place, even with one title", () => {
-  const rated = [title("liked", "", "", ["kw:noir"]), ...Array.from({ length: 9 }, () => title("loved", "Drama", "nfl"))];
-  const web = buildWeb(rated, [word("kw:noir"), word("genre:Drama", 400), word("kw:nfl")], 1000, 2);
-  assert.deepEqual(web.themes.map((t) => [t.label, t.said]), [["nfl", false], ["noir", true]]);
+test("what you named is liked, even with one title, and even off the list", () => {
+  const web = buildWeb([title("liked", "", "", ["kw:chess"])], [word("kw:chess")]);
+  assert.deepEqual(web.themes.map((t) => [t.label, t.ring, t.said]), [["chess", 1, true]]);
 });
 
 test("a reason stops counting once the title is rated down", () => {
-  assert.deepEqual(buildWeb([title("meh", "", "heist", ["kw:heist"])], [word("kw:heist")], 1000).themes, []);
+  assert.deepEqual(buildWeb([title("meh", "", "", ["kw:chess"])], []).themes, []);
 });
 
-test("two names for the same titles make one theme", () => {
-  const rated = [title("loved", "", "hobbit, elves"), title("loved", "", "hobbit, elves"), title("loved", "", "nfl"), title("loved", "", "nfl")];
-  assert.deepEqual(labels(buildWeb(rated, [word("kw:hobbit", 3), word("kw:elves", 9), word("kw:nfl", 5)], 1000)), ["hobbit", "nfl"]);
+test("a genre you turned down stays away, whatever you rated", () => {
+  const web = buildWeb(many(6, "loved", "Animation"), [word("genre:Animation")], ["Animation"]);
+  assert.deepEqual(web.themes.map((t) => [t.ring, t.turned_down]), [[2, true]]);
 });
 
-test("the web is read from the database, reasons included", async () => {
+test("words that say nothing about taste never show", () => {
+  assert.deepEqual(buildWeb(many(5, "loved", "Drama", "california"), [word("kw:california"), word("genre:Drama")]).themes, []);
+});
+
+test("a keyword with a genre's name counts as the genre", () => {
+  const web = buildWeb([...many(2, "loved", "Horror"), ...many(3, "loved", "Drama", "horror")], [word("genre:Horror")]);
+  assert.deepEqual(web.themes.map((t) => [t.feature, t.titles.length]), [["genre:Horror", 5]]);
+});
+
+test("two names for the same titles make one circle", () => {
+  const web = buildWeb(many(5, "loved", "Documentary", "sports documentary"), [word("genre:Documentary", 44), word("kw:sports documentary", 3)]);
+  assert.deepEqual(web.themes.map((t) => t.label), ["sports documentary"]);
+});
+
+test("when the closest ring is full, the rest move out one ring", () => {
+  const rated = [...many(9, "loved", "War"), ...many(5, "loved", "Western")];
+  const web = buildWeb(rated, [word("genre:War"), word("genre:Western")], [], [1, 5, 5, 5]);
+  assert.deepEqual([ringOf(web, "war"), ringOf(web, "western")], [0, 1]);
+});
+
+test("a far theme joins what it's found with on your services", () => {
+  const themes = [{ feature: "genre:Comedy", ring: 1, available: 30 }, { feature: "genre:War", ring: 0, available: 30 },
+    { feature: "genre:Romance", ring: 3, available: 30 }];
+  const rows = [{ genres: "Comedy, Romance" }, { genres: "Comedy, Romance" }, { genres: "War, Romance" }];
+  assert.deepEqual(farLinks(themes, rows).map(({ a, b, shared, yours }) => [a, b, shared, yours]), [[2, 0, 2, false]]);
+});
+
+test("the web is read from the database, far links included", async () => {
   const db = fakeD1();
   const add = (sql) => db.sqlite.prepare(sql).run();
-  assert.deepEqual(await tasteWeb(db), { themes: [], titles: [] });
-  add("INSERT INTO titles (kind, tmdb_id, title) VALUES ('tv', 1, 'Show 1'), ('movie', 1, 'Movie 1'), ('tv', 3, 'Show 3')");
-  add("INSERT INTO ratings VALUES ('me', 'tv', 1, 'loved', 'now'), ('me', 'movie', 1, 'liked', 'now'), ('me', 'tv', 3, 'not_seen', 'now')");
-  add("INSERT INTO title_details (kind, tmdb_id, genres, keywords, fetched_at) VALUES ('tv', 1, 'Drama', 'heist', 'now'), ('movie', 1, 'Comedy', 'heist', 'now')");
-  add("INSERT INTO taste_words VALUES ('kw:heist', 'heist', 4), ('genre:Comedy', 'comedy', 9)");
-  add("INSERT INTO catalog (kind, tmdb_id, title) VALUES " + Array.from({ length: 50 }, (_, n) => `('tv', ${n}, 'T')`).join(", "));
-  add("INSERT INTO rating_reasons VALUES ('me', 'movie', 1, 'genre:Comedy', 'now')");
+  assert.deepEqual(await tasteWeb(db), { themes: [], titles: [], links: [] });
+  for (let n = 1; n <= 12; n++) {
+    add(`INSERT INTO titles (kind, tmdb_id, title) VALUES ('tv', ${n}, 'Show ${n}')`);
+    add(`INSERT INTO catalog (kind, tmdb_id, title) VALUES ('tv', ${n}, 'Show ${n}')`);
+    add(`INSERT INTO title_details (kind, tmdb_id, genres, keywords, fetched_at) VALUES ('tv', ${n}, '${n > 6 ? "Comedy, Romance" : "Comedy"}', 'Sitcom', 'now')`);
+  }
+  add("INSERT INTO ratings VALUES ('me', 'tv', 1, 'loved', '1'), ('me', 'tv', 2, 'liked', '2'), ('me', 'tv', 3, 'loved', '3'), ('me', 'tv', 4, 'not_seen', '4')");
+  add("INSERT INTO rating_reasons VALUES ('me', 'tv', 1, 'kw:chess', 'now')");
+  add("INSERT INTO genre_dislikes (viewer, genre, created_at) VALUES ('me', 'Western', 'now')");
+  add("INSERT INTO taste_words VALUES ('genre:Comedy', 'comedy', 12), ('genre:Romance', 'romance', 12)");
   const web = await tasteWeb(db);
-  assert.deepEqual(web.themes.map((t) => [t.label, t.said, t.titles.map((i) => web.titles[i].title)]),
-    [["heist", false, ["Show 1", "Movie 1"]], ["comedy", true, ["Movie 1"]]]);
+  assert.deepEqual(web.themes.map((t) => [t.label, t.ring]), [["sitcom", 1], ["chess", 1], ["western", 2], ["romance", 3]]);
+  assert.deepEqual(web.titles.map((t) => t.title), ["Show 3", "Show 1", "Show 2"]);
+  const named = web.links.map((l) => [web.themes[l.a].label, web.themes[l.b].label, l.shared, l.yours]);
+  assert.deepEqual(named, [["sitcom", "chess", 1, true], ["romance", "sitcom", 6, false]]);
 });
 
-test("lines join themes that share titles, and those themes sit together", () => {
-  const themes = [{ titles: [1, 2, 3] }, { titles: [9] }, { titles: [2, 3] }, { titles: [3, 9] }];
-  const links = sharedLinks(themes);
-  assert.deepEqual(links[0], { a: 0, b: 2, shared: 2 });
-  assert.equal(links.length, 4);
-  assert.deepEqual(circleOrder(4, links), [0, 2, 3, 1]);
+test("every circle sits on its ring, and a full web has no names on top of each other", () => {
+  const themes = [7, 8, 4, 6].flatMap((count, ring) => Array.from({ length: count }, (_, n) => (
+    { ring, size: 6 + n % 4, lines: n % 3 ? ["adventure"] : ["organized", "crime"] })));
+  const links = themes.slice(1).map((_, i) => ({ a: i, b: i + 1, strength: 0.4 }));
+  const spots = placeThemes(themes, links);
+  spots.forEach((spot, i) => {
+    const ring = RINGS[themes[i].ring];
+    assert.ok(Math.abs(((spot.x - WEB.x) / ring.rx) ** 2 + ((spot.y - WEB.y) / ring.ry) ** 2 - 1) < 1e-9);
+    assert.ok(spot.left >= 0 && spot.right <= WEB.width);
+    spots.forEach((other, j) => { if (j > i) assert.equal(overlapArea(spot, other), 0, `${i} and ${j}`); });
+  });
+  assert.deepEqual(placeThemes(themes, links), spots);
 });
 
 test("long names split near the middle", () => {

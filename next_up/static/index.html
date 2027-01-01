@@ -87,24 +87,25 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes pulse { 50% { opacity: 0.45; } }
   @media (prefers-reduced-motion: reduce) { .spinner, .skeleton .block { animation: none; } }
-  .web { display: block; width: 100%; max-width: 520px; margin: 0 auto; }
-  .web line { stroke: var(--line); stroke-linecap: round; }
-  .web line.shared { stroke: var(--muted); opacity: 0.35; }
-  .web line.lit { stroke: var(--accent); opacity: 0.8; }
-  .web text { fill: var(--text); font-size: 13px; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+  .web { display: block; width: 100%; max-width: 520px; margin: 0 auto 12px; }
+  .web .band { fill: var(--accent); fill-opacity: 0.07; }
+  .web line { stroke: var(--accent); stroke-linecap: round; opacity: 0.3; }
+  .web line.far { stroke: var(--muted); stroke-dasharray: 2 4; }
+  .web line.lit { opacity: 0.9; }
+  .web line.dim { opacity: 0.08; }
+  .web text { fill: var(--text); font-size: 12px; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+  .web .ring-name { fill: var(--muted); font-size: 10.5px; font-weight: 600; }
   .web .theme { cursor: pointer; outline: none; }
-  .web .theme circle.dot { fill: var(--card); stroke: var(--muted); stroke-width: 1.5; }
-  .web .theme.said circle.dot { fill: var(--accent); stroke: var(--accent); }
-  .web .theme .number { font-size: 14px; font-weight: 600; stroke: none; }
-  .web .theme.said .number { fill: var(--bg); }
+  .web .backing { fill: var(--bg); }
+  .web .dot { fill: var(--accent); stroke: var(--accent); stroke-width: 1.5; }
+  .web .ring1 .dot { fill-opacity: 0.5; }
+  .web .ring2 .dot { fill: var(--muted); stroke: var(--muted); fill-opacity: 0.5; }
+  .web .ring3 .dot { fill: none; stroke: var(--muted); }
   .web .theme.faded { opacity: 0.35; }
   .web .halo { fill: none; stroke: none; }
-  .web .theme.picked .halo, .web .theme:focus-visible .halo { stroke: var(--accent); stroke-width: 2.5; }
+  .web .theme.picked .halo, .web .theme:focus-visible .halo { stroke: var(--text); stroke-width: 2; }
   .web .you { fill: var(--text); }
   .web text.you-label { fill: var(--bg); stroke: none; font-weight: 600; }
-  .web-key { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; margin: 4px 0 16px; font-size: 13px; color: var(--muted); }
-  .web-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1.5px solid var(--muted); }
-  .web-key .said::before { background: var(--accent); border-color: var(--accent); }
   .web-detail { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
   .web-detail h2 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
   .web-detail .chips { margin-bottom: 0; }
@@ -951,28 +952,88 @@
   }
 
   // WEB MATH START (tested in worker/test/web.test.js)
-  // Every pair of themes that share titles, with how many they share.
-  function sharedLinks(themes) {
-    const links = [];
-    themes.forEach((theme, a) => themes.forEach((other, b) => {
-      const shared = a < b ? theme.titles.filter(t => other.titles.includes(t)).length : 0;
-      if (shared) links.push({ a, b, shared });
-    }));
-    return links.sort((x, y) => y.shared - x.shared);
+  // Each ring is an oval, because a phone is taller than it is wide.
+  const WEB = { width: 360, height: 552, x: 180, y: 276 };
+  const RINGS = [
+    { name: "Strongest", rx: 62, ry: 82, edgeX: 82, edgeY: 112 },
+    { name: "Like", rx: 102, ry: 142, edgeX: 120, edgeY: 170 },
+    { name: "Less so", rx: 136, ry: 197, edgeX: 150, edgeY: 222 },
+    { name: "Barely explored", rx: 160, ry: 247, edgeX: 178, edgeY: 274 },
+  ];
+
+  // Where a theme lands at this angle, and the box its circle and name fill.
+  function spotAt(theme, angle) {
+    const ring = RINGS[theme.ring];
+    const x = WEB.x + ring.rx * Math.cos(angle);
+    const y = WEB.y + ring.ry * Math.sin(angle);
+    const half = Math.max(theme.size, ...theme.lines.map(line => line.length * 3.2)) + 2;
+    // Names near the edge slide inward so they aren't cut off.
+    const textX = Math.min(Math.max(x, half + 2), WEB.width - half - 2);
+    return { angle, x, y, textX, left: Math.min(textX - half, x - theme.size), right: Math.max(textX + half, x + theme.size),
+      top: y - theme.size - 3, bottom: y + theme.size + 4 + theme.lines.length * 13 };
   }
 
-  // The order to go around the circle: each theme sits next to the one it
-  // shares most with, so lines stay short and don't tangle.
-  function circleOrder(count, links) {
-    const between = (a, b) => (links.find(l => (l.a === a && l.b === b) || (l.a === b && l.b === a)) || { shared: 0 }).shared;
-    const left = Array.from({ length: count }, (_, i) => i);
-    const order = left.splice(0, 1);
-    while (left.length) {
-      const last = order[order.length - 1];
-      const next = left.reduce((best, i) => between(last, i) > between(last, best) ? i : best);
-      order.push(left.splice(left.indexOf(next), 1)[0]);
+  function overlapArea(a, b) {
+    const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const tall = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return wide > 0 && tall > 0 ? wide * tall + 20 : 0;
+  }
+
+  // Finds a place on its ring for every theme. It starts evenly spread, then
+  // tries many small moves and swaps, keeping each one that means less overlap
+  // and shorter lines. Different starting points end differently, so it makes
+  // six webs and keeps the best. No chance involved: the same taste always
+  // draws the same web.
+  function placeThemes(themes, links) {
+    return Array.from({ length: 6 }, (_, start) => placeFrom(themes, links, start))
+      .reduce((best, next) => next.total < best.total ? next : best).spots;
+  }
+
+  function placeFrom(themes, links, start) {
+    const taken = [{ left: WEB.x - 24, right: WEB.x + 24, top: WEB.y - 24, bottom: WEB.y + 24 },
+      ...RINGS.map(ring => ({ left: WEB.x - ring.name.length * 3.2, right: WEB.x + ring.name.length * 3.2, top: WEB.y - ring.edgeY + 1, bottom: WEB.y - ring.edgeY + 15 }))];
+    const spots = themes.map((theme, i) => {
+      const mates = themes.filter(other => other.ring === theme.ring);
+      return spotAt(theme, 2 * Math.PI * (mates.indexOf(theme) + 0.5) / mates.length + theme.ring * 0.4 + start * (theme.ring + 1));
+    });
+    const cost = changed => {
+      let total = 0;
+      changed.forEach(i => {
+        spots.forEach((other, j) => {
+          if (j === i) return;
+          total += 10 * overlapArea(spots[i], other);
+          // Neighbors on a ring push apart a little, which fills the empty parts.
+          if (themes[i].ring === themes[j].ring) total += 800 / (20 + Math.hypot(spots[i].x - other.x, spots[i].y - other.y));
+        });
+        taken.forEach(box => { total += 10 * overlapArea(spots[i], box); });
+        total += 20 * Math.max(0, spots[i].bottom - WEB.height);
+      });
+      links.forEach(link => {
+        if (!changed.includes(link.a) && !changed.includes(link.b)) return;
+        total += (0.5 + link.strength) * Math.hypot(spots[link.a].x - spots[link.b].x, spots[link.a].y - spots[link.b].y);
+      });
+      return total;
+    };
+    const attempt = (changed, angles) => {
+      const before = changed.map(i => spots[i]);
+      const was = cost(changed);
+      changed.forEach((i, n) => { spots[i] = spotAt(themes[i], angles[n]); });
+      if (cost(changed) < was - 0.01) return true;
+      changed.forEach((i, n) => { spots[i] = before[n]; });
+      return false;
+    };
+    const STEPS = 48;
+    for (let round = 0; round < 12; round++) {
+      let better = false;
+      themes.forEach((theme, i) => {
+        for (let step = 0; step < STEPS; step++) better = attempt([i], [2 * Math.PI * (step + round / 12) / STEPS]) || better;
+        themes.forEach((other, j) => {
+          if (j > i && other.ring === theme.ring) better = attempt([i, j], [spots[j].angle, spots[i].angle]) || better;
+        });
+      });
+      if (!better) break;
     }
-    return order;
+    return { spots, total: cost(themes.map((_, i) => i)) };
   }
 
   // Long names go on two lines, split at the space nearest the middle.
@@ -1009,56 +1070,55 @@
     }
     // You may have gone to another tab while it loaded.
     if (!page.isConnected) return;
-    if (web.themes.length < 3) {
+    if (web.themes.filter(theme => theme.ring < 3).length < 3) {
       subhead.textContent = "Not enough to draw yet. Rate a few more titles as Loved or Liked. New ones join after the nightly update.";
       return;
     }
-    subhead.textContent = "The themes in what you loved and liked. A bigger circle means more titles, and a line joins themes found in the same titles.";
-    const key = el("div", { class: "web-key" });
-    key.append(el("span", { class: "said" }, "You said you like it"), el("span", {}, "Next Up noticed it"));
+    subhead.textContent = "The closer to you, the more you like it. Bigger circles have more of your titles, and lines join themes that go together.";
     const detail = el("div", { class: "web-detail", "aria-live": "polite" });
-    page.append(drawWeb(web, picked, detail), key, detail);
+    page.append(drawWeb(web, picked, detail), detail);
   }
 
-  function drawWeb({ themes, titles }, picked, detail) {
-    const [WIDTH, HEIGHT, X, Y, REACH] = [360, 372, 180, 172, 132];
-    const links = sharedLinks(themes);
-    const most = Math.max(...themes.map(t => t.titles.length));
-    const spots = [];
-    circleOrder(themes.length, links).forEach((index, place) => {
-      const angle = 2 * Math.PI * place / themes.length - Math.PI / 2;
-      spots[index] = {
-        x: X + REACH * Math.cos(angle),
-        y: Y + REACH * Math.sin(angle),
-        // Square root, so a theme with twice the titles has twice the area.
-        size: Math.max(12, 26 * Math.sqrt(themes[index].titles.length / most)),
-      };
+  function drawWeb({ themes, titles, links }, picked, detail) {
+    const most = Math.max(1, ...themes.map(t => t.titles.length));
+    themes.forEach(theme => {
+      // Square root, so a theme with twice the titles has twice the area.
+      theme.size = Math.max(6, 15 * Math.sqrt(theme.titles.length / most));
+      theme.lines = twoLines(theme.label);
     });
+    // Drawing every link makes a tangle, so each theme gets its strongest one.
+    // Tapping a theme shows its five strongest.
+    const linksOf = index => links.filter(link => link.a === index || link.b === index).sort((a, b) => b.strength - a.strength);
+    const usual = new Set(themes.flatMap((_, i) => linksOf(i).slice(0, 1)));
+    const spots = placeThemes(themes, [...usual]);
 
-    const drawing = svg("svg", { class: "web", viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: "group", "aria-label": "My taste web" });
-    spots.forEach(spot => drawing.append(svg("line", { x1: X, y1: Y, x2: spot.x, y2: spot.y })));
-    // Drawing every link makes a tangle, so each theme gets its two strongest.
-    // Tapping a theme shows all of its links.
+    const { width, height, x: X, y: Y } = WEB;
+    const drawing = svg("svg", { class: "web", viewBox: `0 0 ${width} ${height}`, role: "group", "aria-label": "My taste web" });
+    // Biggest oval first. Each is see-through, so the color builds up toward you.
+    [...RINGS].reverse().forEach(ring => drawing.append(svg("ellipse", { class: "band", cx: X, cy: Y, rx: ring.edgeX, ry: ring.edgeY })));
+
     const drawn = new Map();
-    const strongest = new Set(themes.flatMap((_, i) => links.filter(l => l.a === i || l.b === i).slice(0, 2)));
     links.forEach(link => {
       const [from, to] = [spots[link.a], spots[link.b]];
-      const line = svg("line", { class: "shared", x1: from.x, y1: from.y, x2: to.x, y2: to.y, "stroke-width": Math.min(1 + link.shared / 2, 6) });
+      const line = svg("line", { class: link.yours ? "" : "far", x1: from.x, y1: from.y, x2: to.x, y2: to.y,
+        "stroke-width": link.yours ? 1.5 + 3 * link.strength : 1.5 });
+      if (!usual.has(link)) line.style.display = "none";
       drawn.set(link, line);
       drawing.append(line);
     });
-    drawing.append(svg("circle", { class: "you", cx: X, cy: Y, r: 22 }), svg("text", { class: "you-label", x: X, y: Y + 4.5 }, "You"));
+    drawing.append(svg("circle", { class: "you", cx: X, cy: Y, r: 20 }), svg("text", { class: "you-label", x: X, y: Y + 4 }, "You"));
+    RINGS.forEach(ring => drawing.append(svg("text", { class: "ring-name", x: X, y: Y - ring.edgeY + 12 }, ring.name)));
 
     const nodes = themes.map((theme, index) => {
-      const { x, y, size } = spots[index];
+      const { x, y, textX } = spots[index];
       const count = `${theme.titles.length} title${theme.titles.length === 1 ? "" : "s"}`;
-      const node = svg("g", { class: "theme" + (theme.said ? " said" : ""), role: "button", tabindex: "0", "aria-label": `${theme.label}, ${count}` });
+      const node = svg("g", { class: `theme ring${theme.ring}`, role: "button", tabindex: "0", "aria-label": `${theme.label}, ${RINGS[theme.ring].name}, ${count}` });
       // A solid backing, so lines don't show through a faded circle.
-      drawing.append(svg("circle", { cx: x, cy: y, r: size, style: "fill:var(--bg)" }));
+      drawing.append(svg("circle", { class: "backing", cx: x, cy: y, r: theme.size }));
       // The see-through circle makes small ones easy to tap.
-      node.append(svg("circle", { cx: x, cy: y, r: 30, fill: "transparent" }), svg("circle", { class: "halo", cx: x, cy: y, r: size + 4 }),
-        svg("circle", { class: "dot", cx: x, cy: y, r: size }), svg("text", { class: "number", x, y: y + 5 }, String(theme.titles.length)));
-      twoLines(theme.label).forEach((line, i) => node.append(svg("text", { x, y: y + size + 18 + i * 15 }, line)));
+      node.append(svg("circle", { cx: x, cy: y, r: 20, fill: "transparent" }), svg("circle", { class: "halo", cx: x, cy: y, r: theme.size + 3.5 }),
+        svg("circle", { class: "dot", cx: x, cy: y, r: theme.size }));
+      theme.lines.forEach((line, i) => node.append(svg("text", { x: textX, y: y + theme.size + 13 + i * 13 }, line)));
       node.onclick = () => choose(index);
       node.onkeydown = event => {
         if (event.key !== "Enter" && event.key !== " ") return;
@@ -1070,32 +1130,51 @@
     });
 
     function choose(index) {
-      const theme = themes[index];
-      const near = links.filter(l => l.a === index || l.b === index);
-      const friends = near.map(l => l.a === index ? l.b : l.a);
+      const near = linksOf(index).slice(0, 5);
+      const friends = near.map(link => link.a === index ? link.b : link.a);
       drawn.forEach((line, link) => {
         line.classList.toggle("lit", near.includes(link));
-        line.style.display = near.includes(link) || strongest.has(link) ? "" : "none";
+        line.classList.toggle("dim", !near.includes(link));
+        line.style.display = near.includes(link) || usual.has(link) ? "" : "none";
       });
       nodes.forEach((node, i) => {
         node.classList.toggle("picked", i === index);
         node.classList.toggle("faded", i !== index && !friends.includes(i));
         node.setAttribute("aria-pressed", String(i === index));
       });
+      showTheme(themes[index], friends.map(i => themes[i].label));
+    }
+
+    // What's under the web: why the theme is where it is, and its titles.
+    function showTheme(theme, friends) {
+      const yours = theme.titles.map(t => titles[t]);
+      const loved = yours.filter(title => title.rating === "loved").length;
+      const liked = yours.filter(title => title.rating === "liked").length;
+      const where = [];
+      if (theme.turned_down) where.push("You turned this genre down, so it's kept away from you.");
+      if (theme.said) where.push("You said you like this.");
+      if (yours.length) where.push(`You loved ${loved} and liked ${liked} of the ${yours.length} you rated.`);
+      if (theme.ring === 3) where.push(`There are ${theme.available} on your services${yours.length ? "" : ", and you haven't rated one"}.`);
+      if (friends.length) where.push(`Goes with ${friends.slice(0, 3).join(", ")}.`);
+      detail.replaceChildren(el("h2", {}, theme.label), el("p", { class: "muted", style: "margin:0" }, where.join(" ")));
+      if (!yours.length) return;
       const chips = el("div", { class: "chips" });
-      theme.titles.map(t => titles[t]).forEach(title => {
+      yours.forEach(title => {
+        // Only loved and liked titles take reasons, so only those can be tapped.
+        if (title.rating !== "loved" && title.rating !== "liked") {
+          chips.append(el("span", { class: "chip muted", style: "margin:0" }, `${title.title} (${title.rating})`));
+          return;
+        }
         const chip = el("button", { class: "chip", type: "button" }, title.title);
         chip.onclick = () => openWhy(title, () => showWeb(theme.feature));
         chips.append(chip);
       });
-      const how = theme.said ? "You said you like this." : "Next Up noticed this in your ratings.";
-      const often = friends.length ? ` Often comes with ${friends.slice(0, 2).map(i => themes[i].label).join(" and ")}.` : "";
-      detail.replaceChildren(el("h2", {}, theme.label), el("p", { class: "muted", style: "margin:0" }, how + often),
-        el("p", { class: "muted", style: "margin:10px 0 0" }, "Tap a title to say what you liked about it:"), chips);
+      if (loved + liked) detail.append(el("p", { class: "muted", style: "margin:10px 0 0" }, "Tap a title to say what you liked about it:"));
+      detail.append(chips);
     }
+
     // Start with the whole web lit, unless you're coming back to one circle.
-    drawn.forEach((line, link) => { if (!strongest.has(link)) line.style.display = "none"; });
-    detail.append(el("p", { class: "muted", style: "margin:0" }, "Tap a circle to see the titles behind it."));
+    detail.append(el("p", { class: "muted", style: "margin:0" }, "Tap a circle to see its connections and titles."));
     const again = themes.findIndex(theme => theme.feature === picked);
     if (again >= 0) choose(again);
     return drawing;
