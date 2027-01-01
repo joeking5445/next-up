@@ -110,6 +110,12 @@
   .link:hover { text-decoration: underline; }
   .clickable { cursor: pointer; }
   .pick .special { border-left: 3px solid var(--accent); padding: 2px 0 2px 10px; margin: 8px 0; line-height: 1.45; }
+  /* Why a pick fits you, in a soft blue box so it reads as its own note, not a
+     stray line of the description. The second content line hides the star from
+     screen readers, on browsers that know how.
+     JOE'S CHANGE: "\2726" is the star. Try "\2605" for a solid star, both times. */
+  p.fit { clear: both; display: flex; gap: 8px; margin: 8px 0; padding: 9px 11px; line-height: 1.4; background: var(--accent-bg); border-radius: 8px; }
+  .fit::before { content: "\2726"; content: "\2726" / ""; flex: none; color: var(--accent); }
   .special b { display: block; font-size: 12px; font-weight: 600; color: var(--accent); }
   .sheet { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
   .sheet-panel { background: var(--card); width: 100%; max-width: 640px; max-height: 85vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px 20px calc(24px + env(safe-area-inset-bottom)); }
@@ -353,7 +359,7 @@
     panel.append(genreTags(title));
     panel.append(el("p", { class: "about" }, title.overview || "No description yet. It's added after the next nightly update."));
     if (title.why) panel.append(special(title));
-    if (title.reason) panel.append(el("p", {}, title.reason));
+    if (title.reason) panel.append(el("p", { class: "fit" }, title.reason));
     if (title.scores) panel.append(el("p", { class: "muted" }, title.scores));
     const links = el("div", { class: "actions" });
     if (title.trailer_url) links.append(el("a", { class: "ghost", href: title.trailer_url, target: "_blank", rel: "noopener" }, "Watch trailer"));
@@ -887,7 +893,8 @@
       genreTags(pick),
       ...(pick.why ? [special(pick)] : []),
       shortAbout(pick),
-      el("p", { class: "below" }, pick.reason),
+      // Ask can come back without a reason, and an empty box would look broken.
+      ...(pick.reason ? [el("p", { class: "fit" }, pick.reason)] : []),
       el("p", { class: "below" }, pick.rt_scores),
     );
     const actions = el("div", { class: "actions" });
