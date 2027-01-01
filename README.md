@@ -1,10 +1,10 @@
 # Next Up
 
-**What to watch tonight, from the services you already pay for.**
+**What to watch next, from the services you already pay for.**
 
 Next Up recommends TV shows and movies that are streaming right now on my services, ranked by what critics and audiences think and by how well they match my taste. It can also find picks that work for two viewers at once.
 
-One app, two jobs, on a laptop or a phone: **build my taste profile** and **get tonight's picks**. Rating a pick after watching it feeds the same profile.
+One app, two jobs, on a laptop or a phone: **build my taste profile** and **get picks made for me**. Rating a pick after watching it feeds the same profile.
 
 > Status: **Live, phase 9b.** Online behind a password and on my phone's home screen. Picks show genres and descriptions, can be filtered by mood, saved to My list, or dismissed with a reason. See the [plan](docs/plan.md).
 
@@ -14,14 +14,14 @@ One app, two jobs, on a laptop or a phone: **build my taste profile** and **get 
 
 Finding something good to watch takes longer than it should. The ratings live on one site, availability on another, and none of them know what I like. When two people are choosing, it takes even longer.
 
-I want one place that answers: *what's good, what's on my services, and what fits us tonight?*
+I want one place that answers: *what's good, what's on my services, and what fits us right now?*
 
 ## How it will work
 
 ```
 Build a taste profile by tapping  ->  nightly sync of what's on my services
       ->  add critic and audience scores  ->  rank by quality x taste match
-      ->  show tonight's picks  ->  rate what I watched  ->  profile gets sharper
+      ->  show picks for me  ->  rate what I watched  ->  profile gets sharper
 ```
 
 1. **Taste profile, no typing.** Tap every title you've watched from a grid, then rate each one: Loved, Liked, Meh or Bailed.
@@ -96,7 +96,7 @@ It saves the 250 most popular titles on each service (the most Watchmode returns
 
 **Your change for this phase:** add or remove a service in `MY_SERVICES` in `next_up/config.py`, then rerun the sync.
 
-## Tonight's picks (phase 4a)
+## For you (phase 4a)
 
 After a sync, start the app and open port 8000:
 
@@ -104,7 +104,14 @@ After a sync, start the app and open port 8000:
 python -m next_up.app
 ```
 
-The app opens on **Tonight's picks**: the top 10 titles on your services, each with a reason ("Because you loved Breaking Bad") and its scores. Filter to shows or movies. Rate a pick after watching it, and that rating feeds the same taste profile as the tap grid. **Build my taste** is the second tab.
+The app opens on **For you**: the top 10 titles on your services, each with a reason ("Because you loved Breaking Bad") and its scores. Filter to shows or movies. Rate a pick after watching it, and that rating feeds the same taste profile as the tap grid. The menu at the bottom has four pages:
+
+| Page | What it's for |
+|---|---|
+| **For you** | What fits you best right now, and Ask Next Up |
+| **Explore** | Something different: **One of a kind**, or **Surprises** just outside your usual taste |
+| **My list** | What you saved for later |
+| **My taste** | Your taste web, what Next Up has learned about you, and **Rate titles** |
 
 To see the ranking with the math shown, in the terminal:
 
@@ -122,12 +129,12 @@ Every pick has three buttons:
 
 - **Save to My list.** Moves it to the **My list** tab, so you can keep browsing. My list shows where each title streams and warns you if it may leave soon. Rate it after watching and it comes off the list.
 - **Watched it.** One-tap rating, which feeds your taste profile.
-- **Not for me.** Asks why: **Not interested** (gone for good), **Not tonight** (hidden for a week), or **Already watched it** (rate it instead).
+- **Not for me.** Asks why: **Not interested** (gone for good), **Not now** (hidden for a week), or **Already watched it** (rate it instead).
 
 ## Descriptions, details and Not my genre (phase 5b)
 
 - **Each pick shows its genres and a short description**, with an inline **more** link. Tapping **more**, the poster or the name opens a details sheet: the full description, length, scores, a **Watch trailer** button and an **IMDb page** link.
-- **Not my genre** is the first choice under Not for me. Tap the genres that are wrong for you. Titles in those genres rank at **half their score** from the next morning. They're not banned, so a great one can still get through. Undo a genre in **Build my taste**.
+- **Not my genre** is the first choice under Not for me. Tap the genres that are wrong for you. Titles in those genres rank at **half their score** from the next morning. They're not banned, so a great one can still get through. Undo a genre in **My taste**.
 - **Tapped it by accident?** Every step under Not for me has a **Back** button that saves nothing. After you've dismissed a pick, **Undo** on the same card brings it back and takes back the genres you just turned down. Genres you'd turned down earlier stay that way.
 - Details come from TMDB. The nightly job looks each title up once and saves it.
 
@@ -143,7 +150,7 @@ OMDb only has the critic score, so both come from [MDBList](https://mdblist.com/
 
 ## Quick filters (phase 5c)
 
-Under All, Shows and Movies is a row of chips: **Anything**, **One of a kind** (below), **Documentary**, **Sports**, **Music** and **Feel-good**. Each chip shows the best picks of that kind, ranked the same way as always.
+Under All, Shows and Movies is a row of chips: **Anything**, **Documentary**, **Sports**, **Music** and **Feel-good**. Each chip shows the best picks of that kind, ranked the same way as always.
 
 A title fits a chip if it has one of the chip's genres, or a TMDB keyword with one of the chip's words in it. "Feel-good" also skips anything tagged Crime, Horror, Thriller or War.
 
@@ -151,7 +158,7 @@ A title fits a chip if it has one of the chip's genres, or a TMDB keyword with o
 
 ## One of a kind
 
-Some titles don't feel like anything else. The **One of a kind** chip on Tonight's picks collects them, and each card says what makes it special. A second row of chips lets you explore by style:
+Some titles don't feel like anything else. **One of a kind**, on the **Explore** page, collects them, and each card says what makes it special. A second row of chips lets you explore by style:
 
 | Style | For example |
 |---|---|
@@ -187,8 +194,8 @@ After you rate something **Loved** or **Liked**, Next Up asks "What did you love
 
 - **Tap a suggestion.** They come from the title's own sub-genres and keywords, such as "space opera" or "sports documentary."
 - **Or type your own.** Matches appear as you type. A typo gets a "Did you mean," and only the word you tap is saved. A word that matches nothing on your services isn't saved at all.
-- **Add reasons to titles you rated before.** In **Build my taste**, tap any title. Highlighted ones already have reasons.
-- **Changed your mind?** **Build my taste** lists what you said you like, with **remove** next to each.
+- **Add reasons to titles you rated before.** In **My taste**, tap any title. Highlighted ones already have reasons.
+- **Changed your mind?** **My taste** lists what you said you like, with **remove** next to each.
 
 **How it changes your picks:** loving a title teaches Next Up a little about every one of its keywords. A reason says which one mattered, so it counts like loving two more titles with that word. It starts the next morning, and picks say "you said you like space opera." It's a nudge: the whole taste profile adds at most a quarter to a title's score, so reasons can't bury everything else.
 
@@ -198,7 +205,7 @@ The nightly job builds the list of words. Until it has run once, the question do
 
 ## My taste web
 
-**Build my taste**, then **See my taste web**, draws your taste with you in the middle and themes on four rings. The closer a theme is, the more you like it.
+**My taste** draws your taste with you in the middle and themes on four rings. The closer a theme is, the more you like it.
 
 | Ring | What's on it |
 |---|---|
@@ -243,7 +250,7 @@ It uses your Claude plan, not the Claude API, so there's no extra bill.
 
 ## Ask Next Up (phase 9a)
 
-At the top of Tonight's picks, type what you're in the mood for: "a feel-good movie under 2 hours" or "something like Ted Lasso." Claude searches your catalog with the connector's read-only tools and suggests up to 3 titles, each with a line on why it fits you.
+At the top of For you, type what you're in the mood for: "a feel-good movie under 2 hours" or "something like Ted Lasso." Claude searches your catalog with the connector's read-only tools and suggests up to 3 titles, each with a line on why it fits you.
 
 - **It uses the Claude API**, which is billed separately from a Claude plan, with prepaid credit. It runs on Haiku, Claude's cheapest model, at roughly a few hundredths of a cent per question. Each answer shows what it cost.
 - **It can't make things up.** Only titles a tool actually returned are shown.

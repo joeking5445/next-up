@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Next Up</title>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="/icon-192.png">
@@ -16,10 +16,13 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-  main { max-width: 960px; margin: 0 auto; padding: 16px 16px 48px; }
-  nav { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
-  nav button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 4px; margin-right: 12px; font: inherit; font-size: 16px; color: var(--muted); cursor: pointer; }
-  nav button.on { color: var(--text); border-bottom-color: var(--accent); }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px calc(96px + env(safe-area-inset-bottom)); }
+  /* The menu stays at the bottom of the screen. The safe-area part keeps it
+     clear of the iPhone's home bar. */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding: 0 8px env(safe-area-inset-bottom); }
+  nav button { flex: 1; max-width: 160px; min-height: 58px; background: none; border: 0; padding: 7px 0 6px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  nav button.on { color: var(--accent); font-weight: 600; }
+  nav svg { display: block; width: 24px; height: 24px; margin: 0 auto 4px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
   .muted { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
@@ -65,7 +68,7 @@
   .pick .special { border-left: 3px solid var(--accent); padding: 2px 0 2px 10px; margin: 8px 0; line-height: 1.45; }
   .special b { display: block; font-size: 12px; font-weight: 600; color: var(--accent); }
   .sheet { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
-  .sheet-panel { background: var(--card); width: 100%; max-width: 640px; max-height: 85vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px 20px 24px; }
+  .sheet-panel { background: var(--card); width: 100%; max-width: 640px; max-height: 85vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px 20px calc(24px + env(safe-area-inset-bottom)); }
   .sheet-grip { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
   .sheet-panel h2 { margin: 0; font-size: 20px; font-weight: 600; }
   .sheet-panel .about { font-size: 15px; line-height: 1.55; }
@@ -118,11 +121,6 @@
 </head>
 <body>
 <main>
-  <nav>
-    <button type="button" id="tab-picks" class="on">Tonight's picks</button>
-    <button type="button" id="tab-list">My list</button>
-    <button type="button" id="tab-taste">Build my taste</button>
-  </nav>
   <h1 id="heading"></h1>
   <p class="muted" id="subhead"></p>
   <div id="view"></div>
@@ -130,6 +128,26 @@
   <section id="taste"></section>
   <footer>Titles and posters from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data from Watchmode and JustWatch. Scores from OMDb and MDBList.</footer>
 </main>
+<!-- JOE'S CHANGE: the word under each icon is the line after its picture.
+     Try "Discover" in place of "Explore". Short words fit best. -->
+<nav aria-label="Main menu">
+  <button type="button" id="tab-picks">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>
+    For you
+  </button>
+  <button type="button" id="tab-explore">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg>
+    Explore
+  </button>
+  <button type="button" id="tab-list">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4.5L6 21z"/></svg>
+    My list
+  </button>
+  <button type="button" id="tab-taste">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18.5" cy="18.5" r="2"/><path d="M6.5 6.5l3.3 3.3M17.4 7.3l-3 2.6M7.4 17.5l2.5-3.2M17 17.2l-2.8-2.9"/></svg>
+    My taste
+  </button>
+</nav>
 <script>
   const RATINGS = [["loved", "Loved"], ["liked", "Liked"], ["meh", "Meh"], ["bailed", "Bailed"]];
   const view = document.getElementById("view");
@@ -142,6 +160,11 @@
   let pickKind = "";
   let pickFilter = "";
   let pickStyle = "";
+  let exploreKind = "";
+  let exploreMode = "";
+  // Goes up each time a page opens. A slow answer for a page you've already
+  // left sees a newer number and stops, so it can't cover the one you're on.
+  let latest = 0;
   let quickFilters = null;
 
   // Make an element with its text set safely (never HTML from the internet).
@@ -190,17 +213,20 @@
     });
   }
 
+  const TABS = { picks: showPicks, explore: showExplore, list: showList, taste: () => showWeb() };
   function setTab(name) {
-    ["picks", "list", "taste"].forEach(tab => document.getElementById("tab-" + tab).classList.toggle("on", tab === name));
+    Object.keys(TABS).forEach(tab => {
+      const button = document.getElementById("tab-" + tab);
+      button.classList.toggle("on", tab === name);
+      if (tab === name) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
     errorBox.textContent = "";
     tasteBox.replaceChildren();
-    if (name === "picks") showPicks();
-    else if (name === "list") showList();
-    else showGrid().then(loadTaste);
+    window.scrollTo(0, 0);
+    TABS[name]();
   }
-  document.getElementById("tab-picks").onclick = () => setTab("picks");
-  document.getElementById("tab-list").onclick = () => setTab("list");
-  document.getElementById("tab-taste").onclick = () => setTab("taste");
+  Object.keys(TABS).forEach(tab => { document.getElementById("tab-" + tab).onclick = () => setTab(tab); });
 
   // Replace a card with a short note once it's been dealt with.
   function settle(card, message) {
@@ -502,7 +528,7 @@
     if (box) card.append(box);
   }
 
-  // The same question for a title you rated before, from Build my taste.
+  // The same question for a title you rated before, from My taste.
   // "after" is what to refresh once you're done.
   async function openWhy(title, after = loadTaste) {
     const sheet = el("div", { class: "sheet" });
@@ -523,24 +549,42 @@
     document.body.append(sheet);
   }
 
-  // Tonight's picks ---------------------------------------------------------
+  // For you ---------------------------------------------------------
+
+  async function loadFilters() {
+    if (quickFilters === null) quickFilters = (await api("/api/filters")).filters;
+  }
+
+  // The All, Shows and Movies buttons.
+  function kindButtons(current, choose) {
+    const kinds = el("div", { class: "rates" });
+    [["", "All"], ["tv", "Shows"], ["movie", "Movies"]].forEach(([kind, label]) => {
+      const button = el("button", { class: "ghost" + (current === kind ? " on" : ""), type: "button", "aria-pressed": String(current === kind) }, label);
+      button.onclick = () => choose(kind);
+      kinds.append(button);
+    });
+    return kinds;
+  }
 
   async function showPicks() {
-    heading.textContent = "Tonight's picks";
+    const turn = ++latest;
+    heading.textContent = "For you";
     subhead.textContent = "Finding the best matches on your services...";
     view.replaceChildren();
     let body;
     try {
-      if (quickFilters === null) quickFilters = (await api("/api/filters")).filters;
+      await loadFilters();
       const params = new URLSearchParams();
       if (pickKind) params.set("kind", pickKind);
       if (pickFilter) params.set("filter", pickFilter);
       body = await api("/api/picks" + (params.toString() ? `?${params}` : ""));
     } catch (error) {
+      if (turn !== latest) return;
       subhead.textContent = "";
       errorBox.textContent = error.message;
       return;
     }
+    if (turn !== latest) return;
     if (body.needs_sync) {
       subhead.textContent = body.message || "No titles from your services yet.";
       return;
@@ -549,31 +593,87 @@
     subhead.textContent = chosen
       ? `Best ${chosen.label.toLowerCase()} picks for you, ranked by quality and taste.`
       : "Ranked by quality and how well each one fits your taste.";
-    const kinds = el("div", { class: "rates" });
-    [["", "All"], ["tv", "Shows"], ["movie", "Movies"]].forEach(([kind, label]) => {
-      const button = el("button", { class: "ghost" + (pickKind === kind ? " on" : ""), type: "button", "aria-pressed": String(pickKind === kind) }, label);
-      button.onclick = () => { pickKind = kind; showPicks(); };
-      kinds.append(button);
-    });
+    const kinds = kindButtons(pickKind, kind => { pickKind = kind; showPicks(); });
     const moods = el("div", { class: "rates", style: "margin-top:8px" });
-    [{ key: "", label: "Anything" }, ...quickFilters].forEach(({ key, label }) => {
+    [{ key: "", label: "Anything" }, ...quickFilters.filter(f => f.key !== ONE_OF_A_KIND)].forEach(({ key, label }) => {
       const chip = el("button", { class: "chip-pick" + (pickFilter === key ? " on" : ""), type: "button", "aria-pressed": String(pickFilter === key) }, label);
-      chip.onclick = () => { pickFilter = key; pickStyle = ""; showPicks(); };
+      chip.onclick = () => { pickFilter = key; showPicks(); };
       moods.append(chip);
     });
     const list = el("div", { style: "margin-top:16px" });
-    const handPicked = pickFilter === "one_of_a_kind";
-    const styles = el("div", { class: "rates" });
-    if (handPicked) {
-      subhead.textContent = "Nothing else feels like these. Each one says what makes it special, best fit for you first.";
-      showStyles(body.picks, styles, list);
-    } else body.picks.forEach((pick, index) => list.append(pickCard(pick, index + 1)));
+    body.picks.forEach((pick, index) => list.append(pickCard(pick, index + 1)));
     if (!body.picks.length) {
       list.append(el("p", { class: "muted" }, chosen
-        ? handPicked ? "None to show here yet. They fill in after the nightly update." : `No ${chosen.label.toLowerCase()} picks yet. New chips fill in after the nightly update.`
+        ? `No ${chosen.label.toLowerCase()} picks yet. New chips fill in after the nightly update.`
         : "Nothing to show. Try another filter."));
     }
-    view.replaceChildren(askBox(), kinds, moods, ...(handPicked ? [styles] : []), list);
+    view.replaceChildren(askBox(), kinds, moods, list);
+  }
+
+  // Explore -----------------------------------------------------------------
+
+  const ONE_OF_A_KIND = "one_of_a_kind";
+  const EXPLORE = {
+    [ONE_OF_A_KIND]: { label: "One of a kind", load: "/api/picks?filter=one_of_a_kind",
+      about: "Nothing else feels like these. Each one says what makes it special, best fit for you first.",
+      empty: "None to show here yet. They fill in after the nightly update." },
+    surprises: { label: "Surprises", load: "/api/surprises",
+      about: "Just outside your usual taste, and loved by critics.",
+      empty: "No surprises right now. Try again after the nightly update." },
+  };
+
+  // Two ways to find something new, next to For you, which shows what fits best.
+  async function showExplore() {
+    const turn = ++latest;
+    heading.textContent = "Explore";
+    subhead.textContent = "Looking for something different...";
+    errorBox.textContent = "";
+    view.replaceChildren();
+    let body, modes;
+    try {
+      await loadFilters();
+      // One of a kind needs a nightly run first, so it's offered once it's ready.
+      modes = quickFilters.some(f => f.key === ONE_OF_A_KIND) ? [ONE_OF_A_KIND, "surprises"] : ["surprises"];
+      if (!modes.includes(exploreMode)) exploreMode = modes[0];
+      const { load } = EXPLORE[exploreMode];
+      body = await api(load + (exploreKind ? `${load.includes("?") ? "&" : "?"}kind=${exploreKind}` : ""));
+    } catch (error) {
+      if (turn !== latest) return;
+      subhead.textContent = "";
+      // The Codespace app has no surprises, only the live website does.
+      errorBox.textContent = error.message === "Not found" ? "Surprises work on the live website." : error.message;
+      // Keep the way back to One of a kind.
+      if (modes) view.replaceChildren(modeChips(modes));
+      return;
+    }
+    if (turn !== latest) return;
+    subhead.textContent = EXPLORE[exploreMode].about;
+    const kinds = kindButtons(exploreKind, kind => { exploreKind = kind; showExplore(); });
+    const list = el("div", { style: "margin-top:16px" });
+    view.replaceChildren(modeChips(modes), kinds);
+    if (exploreMode === ONE_OF_A_KIND) {
+      const styles = el("div", { class: "rates" });
+      showStyles(body.picks, styles, list);
+      view.append(styles);
+    } else body.picks.forEach((pick, index) => list.append(pickCard(pick, index + 1)));
+    if (!body.picks.length) list.append(el("p", { class: "muted" }, EXPLORE[exploreMode].empty));
+    view.append(list);
+    if (exploreMode === "surprises" && body.picks.length) {
+      const again = el("button", { class: "action", type: "button" }, "Show me others");
+      again.onclick = () => { window.scrollTo(0, 0); showExplore(); };
+      view.append(again);
+    }
+  }
+
+  function modeChips(modes) {
+    const row = el("div", { class: "rates", style: "margin:0 0 8px" });
+    modes.forEach(mode => {
+      const on = mode === exploreMode;
+      const chip = el("button", { class: "chip-pick" + (on ? " on" : ""), type: "button", "aria-pressed": String(on) }, EXPLORE[mode].label);
+      chip.onclick = () => { exploreMode = mode; showExplore(); };
+      row.append(chip);
+    });
+    return row;
   }
 
   // One of a kind: a second row of chips, one for each way of being different.
@@ -638,6 +738,7 @@
   }
 
   async function askNextUp(question) {
+    const turn = ++latest;
     heading.textContent = "Ask Next Up";
     subhead.textContent = `You asked: ${question}`;
     errorBox.textContent = "";
@@ -646,6 +747,7 @@
     try {
       body = await post("/api/ask", { question });
     } catch (error) {
+      if (turn !== latest) return;
       subhead.textContent = "";
       // Unlock the box so the question can be sent again.
       view.replaceChildren(askBox(question));
@@ -653,6 +755,7 @@
       errorBox.textContent = error instanceof SyntaxError ? "Ask Next Up works on the live website." : error.message;
       return;
     }
+    if (turn !== latest) return;
     view.replaceChildren(askBox(question));
     const list = el("div");
     if (body.message) list.append(el("p", { class: "answer" }, body.message));
@@ -660,7 +763,7 @@
     if (!body.titles.length) list.append(el("p", { class: "muted" }, "No titles this time. Try asking a different way."));
     const cents = body.cost_dollars * 100;
     list.append(el("p", { class: "muted" }, `Answered by Claude Haiku. Cost about ${cents < 0.1 ? "less than 0.1" : cents.toFixed(1)} cents.`));
-    const back = el("button", { class: "ghost", type: "button" }, "Back to tonight's picks");
+    const back = el("button", { class: "ghost", type: "button" }, "Back to For you");
     back.onclick = () => showPicks();
     list.append(back);
     view.append(list);
@@ -702,7 +805,7 @@
       reasons.append(el("p", { class: "muted", style: "margin:4px 0 0" }, "Why not?"));
       const choices = [
         ["not_interested", "Not interested", "Gone for good"],
-        ["not_tonight", "Not tonight", "Hidden for a week, then it can come back"],
+        ["not_tonight", "Not now", "Hidden for a week, then it can come back"],
         ["watched", "Already watched it", "Rate it with one tap"],
       ];
       if (genresOf(pick).length) choices.unshift(["not_my_genre", "Not my genre", "Pick which one. It ranks lower from tomorrow"]);
@@ -784,6 +887,7 @@
   // My list -----------------------------------------------------------------
 
   async function showList() {
+    const turn = ++latest;
     heading.textContent = "My list";
     subhead.textContent = "Loading...";
     view.replaceChildren();
@@ -791,10 +895,12 @@
     try {
       body = await api("/api/watchlist");
     } catch (error) {
+      if (turn !== latest) return;
       subhead.textContent = "";
       errorBox.textContent = error.message;
       return;
     }
+    if (turn !== latest) return;
     if (!body.items.length) {
       subhead.textContent = "Nothing saved yet. Tap Save to My list on any pick.";
       return;
@@ -832,12 +938,18 @@
     view.replaceChildren(list);
   }
 
-  // Build my taste ----------------------------------------------------------
+  // My taste ----------------------------------------------------------
 
   async function loadTaste() {
-    const profile = await api("/api/profile");
-    // The web may have been opened while this was loading.
-    if (view.querySelector(".web-page")) return;
+    let profile;
+    try {
+      profile = await api("/api/profile");
+    } catch (error) {
+      errorBox.textContent = error.message;
+      return;
+    }
+    // It belongs under the web. You may have gone elsewhere while it loaded.
+    if (!view.querySelector(".web-page")) return;
     tasteBox.replaceChildren();
     if (!profile.taste.length) return;
     tasteBox.append(el("h3", {}, "Your taste so far"));
@@ -896,23 +1008,28 @@
   }
 
   async function showGrid() {
+    const turn = ++latest;
     heading.textContent = "Tap everything you've watched";
     subhead.textContent = "Loading titles like the ones you love...";
     errorBox.textContent = "";
+    tasteBox.replaceChildren();
     view.replaceChildren();
+    window.scrollTo(0, 0);
     picked = new Set();
     let body;
     try {
       body = await api("/api/grid");
     } catch (error) {
+      if (turn !== latest) return;
       subhead.textContent = "";
       errorBox.textContent = error.message;
       return;
     }
+    if (turn !== latest) return;
     grid = body.titles;
     if (!grid.length) {
       subhead.textContent = body.message || "No new titles right now. Rate a few more as Loved to widen the mix.";
-      view.append(webButton());
+      view.append(tasteButton());
       return;
     }
     subhead.textContent = "The ones you don't tap are saved as not seen, so they won't come back here.";
@@ -933,7 +1050,7 @@
     go.onclick = () => rateOneByOne([...picked].map(i => grid[i]));
     const bar = el("div", { class: "bar" });
     bar.append(el("span", { class: "muted" }, `${grid.length} titles`), go);
-    view.append(webButton(), tiles, bar);
+    view.append(tasteButton(), tiles, bar);
   }
 
   function rateOneByOne(queue) {
@@ -958,6 +1075,7 @@
   }
 
   async function saveRound(answers) {
+    const turn = latest;
     const ratedIds = new Set(answers.map(a => a.kind + a.tmdb_id));
     const notSeen = grid.filter(t => !ratedIds.has(t.kind + t.tmdb_id)).map(t => ({ ...cleanTitle(t), rating: "not_seen" }));
     try {
@@ -966,19 +1084,21 @@
       errorBox.textContent = error.message;
       return;
     }
+    if (turn !== latest) return;
     heading.textContent = "Saved";
     subhead.textContent = `${answers.length} rated, ${notSeen.length} marked not seen.`;
     const next = el("button", { class: "action", type: "button" }, "Next round");
     next.onclick = () => showGrid();
-    view.replaceChildren(next);
-    loadTaste();
+    const back = tasteButton();
+    back.style.marginLeft = "8px";
+    view.replaceChildren(next, back);
   }
 
   // My taste web ------------------------------------------------------------
 
-  function webButton() {
-    const button = el("button", { class: "ghost", type: "button", style: "margin-bottom:16px" }, "See my taste web");
-    button.onclick = () => showWeb();
+  function tasteButton() {
+    const button = el("button", { class: "ghost", type: "button", style: "margin-bottom:16px" }, "Back to My taste");
+    button.onclick = () => setTab("taste");
     return button;
   }
 
@@ -1087,16 +1207,18 @@
   // picked: the name of the theme to open with. After you add a reason the
   // web is drawn again, and this keeps you on the same circle.
   async function showWeb(picked = "") {
-    heading.textContent = "My taste web";
+    latest++;
+    heading.textContent = "My taste";
     subhead.textContent = "Drawing your web...";
     errorBox.textContent = "";
     tasteBox.replaceChildren();
     const page = el("div", { class: "web-page" });
-    const back = el("button", { class: "ghost", type: "button", style: "margin-bottom:8px" }, "Back to Build my taste");
-    back.onclick = () => setTab("taste");
-    page.append(back);
+    const rate = el("button", { class: "ghost", type: "button", style: "margin-bottom:8px" }, "Rate titles");
+    rate.onclick = () => showGrid();
+    page.append(rate);
     view.replaceChildren(page);
     window.scrollTo(0, 0);
+    loadTaste();
     let web;
     try {
       web = await api("/api/taste-web");

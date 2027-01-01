@@ -28,7 +28,7 @@ const TITLE_KEY = {
 export const TOOLS = [
   {
     name: "get_tonights_picks",
-    title: "Tonight's picks",
+    title: "For you",
     description: "The user's top picks from their streaming services, ranked by quality and taste, each with the reason it was picked. Optionally only shows or movies, or one quick filter (documentary, sports, music, feel_good, one_of_a_kind). Use one_of_a_kind when the user wants something unlike anything else: it returns hand-picked titles, each with its style and what makes it special.",
     inputSchema: {
       type: "object",

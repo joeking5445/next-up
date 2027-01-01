@@ -74,7 +74,7 @@ PICKS_STORED = 50
 PICKS_STORED_ALL = 150
 GRID_QUEUE_SIZE = 96
 
-# YOUR CHANGE (phase 5c): the quick filter chips on Tonight's picks.
+# YOUR CHANGE (phase 5c): the quick filter chips on the For you page.
 # Each chip matches a title if it has one of the genres, or a TMDB keyword
 # containing one of the words. "exclude" genres knock a title out, which is
 # how "Feel-good" skips crime and horror. To add a chip, copy one, give it a
