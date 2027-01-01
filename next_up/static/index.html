@@ -8,21 +8,47 @@
 <link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Next Up">
-<meta name="theme-color" content="#2563eb">
-<style>
-  :root { --bg: #fafaf9; --card: #fff; --text: #1c1917; --muted: #78716c; --line: #e7e5e4; --accent: #2563eb; --accent-bg: #eff6ff; --explore: #047857; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #1c1917; --card: #292524; --text: #f5f5f4; --muted: #a8a29e; --line: #44403c; --accent: #60a5fa; --accent-bg: #1e3a5f; --explore: #34d399; }
+<meta name="theme-color" content="#eeecea">
+<script>
+  // Light or dark is set before anything is drawn, so a dark page never
+  // flashes white first. "auto" follows the phone, and keeps following it.
+  const deviceDark = window.matchMedia("(prefers-color-scheme: dark)");
+  let lookChoice = "auto";
+  // Some private windows block saved settings. Auto still works there.
+  try { lookChoice = localStorage.getItem("look") || "auto"; } catch {}
+
+  function applyLook() {
+    const dark = lookChoice === "dark" || (lookChoice !== "light" && deviceDark.matches);
+    document.documentElement.dataset.look = dark ? "dark" : "light";
+    // Colors the strip around the clock to match the page.
+    const page = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+    if (page) document.querySelector('meta[name="theme-color"]').content = page;
   }
+  deviceDark.addEventListener("change", applyLook);
+  applyLook();
+</script>
+<style>
+  /* Every color in the app is named here once for light and once for dark.
+     --bg is the page behind the cards. --card is the cards, --bar is the menu. */
+  /* JOE'S CHANGE: --bg on the next line is the page color in light mode.
+     Try #e8eefb for a soft blue. The tests check that text stays readable. */
+  :root { --bg: #eeecea; --card: #fff; --bar: #fff; --text: #1c1917; --muted: #635d58; --line: #dedad7; --accent: #1d5bdb; --on-accent: #fff; --accent-bg: #e8f0fe; --explore: #04684c; --error: #b91c1c; --warn: #92400e; --bar-shadow: 0 -4px 16px rgba(28, 25, 23, 0.1); color-scheme: light; }
+  :root[data-look="dark"] { --bg: #131110; --card: #211e1c; --bar: #2b2725; --text: #f5f5f4; --muted: #b0a9a4; --line: #3d3835; --accent: #7ab0fb; --on-accent: #10213d; --accent-bg: #1e3350; --explore: #34d399; --error: #fca5a5; --warn: #fbbf24; --bar-shadow: 0 -4px 16px rgba(0, 0, 0, 0.5); color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
   main { max-width: 960px; margin: 0 auto; padding: 24px 16px calc(96px + env(safe-area-inset-bottom)); }
   /* The menu stays at the bottom of the screen. The safe-area part keeps it
      clear of the iPhone's home bar. */
-  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding: 0 8px env(safe-area-inset-bottom); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; background: var(--bar); border-top: 1px solid var(--line); box-shadow: var(--bar-shadow); padding: 0 8px env(safe-area-inset-bottom); }
   nav button { flex: 1; max-width: 160px; min-height: 58px; background: none; border: 0; padding: 7px 0 6px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   nav button.on { color: var(--accent); font-weight: 600; }
   nav svg { display: block; width: 24px; height: 24px; margin: 0 auto 4px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .look { flex: none; width: 44px; height: 44px; margin: -8px -8px 0 0; padding: 10px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+  .look svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .look .moon, [data-look="dark"] .look .sun { display: none; }
+  [data-look="dark"] .look .moon { display: block; }
+  .looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
   h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
   .muted { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
@@ -33,8 +59,8 @@
   .year { color: var(--muted); }
   .tile.on { outline: 3px solid var(--accent); background: var(--accent-bg); }
   .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 16px 0; flex-wrap: wrap; }
-  button.action { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-size: 15px; cursor: pointer; }
-  button.ghost, a.ghost { display: inline-block; text-decoration: none; background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  button.action { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-size: 15px; cursor: pointer; }
+  button.ghost, a.ghost { display: inline-block; text-decoration: none; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
   .ghost.on { border-color: var(--accent); background: var(--accent-bg); }
   .rater { text-align: center; padding: 24px 0; }
   .rater img, .rater .noposter { width: 180px; margin: 0 auto; border-radius: 10px; }
@@ -46,19 +72,19 @@
   .count { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
   .count b { display: block; font-size: 24px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 16px; }
-  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+  .chip { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
   .pick { display: grid; grid-template-columns: 96px 1fr; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
   .pick img, .pick .noposter { width: 96px; border-radius: 8px; }
   .pick h3 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
   .pick p { margin: 0 0 6px; font-size: 14px; }
   .rank { color: var(--muted); font-weight: 400; }
   .service { font-size: 13px; color: var(--accent); }
-  .error { color: #dc2626; }
+  .error { color: var(--error); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
   .reasons { display: grid; gap: 6px; margin-top: 8px; }
   .reasons button { text-align: left; }
   .reasons small { display: block; color: var(--muted); font-size: 12px; }
-  .warn { color: #b45309; font-size: 13px; }
+  .warn { color: var(--warn); font-size: 13px; }
   .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
   .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--muted); }
   .about { font-size: 14px; line-height: 1.45; margin: 4px 0 6px; }
@@ -72,11 +98,11 @@
   .sheet-grip { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
   .sheet-panel h2 { margin: 0; font-size: 20px; font-weight: 600; }
   .sheet-panel .about { font-size: 15px; line-height: 1.55; }
-  .chip-pick { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .chip-pick { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
   .chip-pick.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
   .why { margin-top: 10px; }
   .why .ask { margin: 10px 0 0; }
-  button.chip { background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  button.chip { background: var(--card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
   button.chip.on { border-color: var(--accent); background: var(--accent-bg); }
   .ask { display: flex; gap: 8px; margin: 0 0 16px; }
   .ask input { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
@@ -118,10 +144,17 @@
   .web-detail .chips { margin-bottom: 0; }
   footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
 </style>
+<script>applyLook();</script>
 </head>
 <body>
 <main>
-  <h1 id="heading"></h1>
+  <div class="top">
+    <h1 id="heading"></h1>
+    <button type="button" class="look" id="look" aria-label="Light or dark mode">
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
   <p class="muted" id="subhead"></p>
   <div id="view"></div>
   <p class="error" id="error"></p>
@@ -319,6 +352,42 @@
     document.body.append(sheet);
     close.focus();
   }
+
+  // The light and dark choice. It stays open while you try each one.
+  function openLook() {
+    const sheet = el("div", { class: "sheet" });
+    const panel = el("div", { class: "sheet-panel", role: "dialog", "aria-label": "Light or dark mode" });
+    const row = el("div", { class: "looks" });
+    const options = [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([name, label]) => {
+      const button = el("button", { class: "ghost", type: "button" }, label);
+      button.onclick = () => {
+        lookChoice = name;
+        try { localStorage.setItem("look", name); } catch {}
+        applyLook();
+        mark();
+      };
+      row.append(button);
+      return { name, button };
+    });
+    const mark = () => options.forEach(({ name, button }) => {
+      button.classList.toggle("on", name === lookChoice);
+      button.setAttribute("aria-pressed", String(name === lookChoice));
+    });
+    mark();
+    const done = el("button", { class: "action", type: "button", style: "width:100%;margin-top:16px" }, "Done");
+    const shut = () => { sheet.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); };
+    const onKey = event => { if (event.key === "Escape") shut(); };
+    done.onclick = shut;
+    sheet.onclick = event => { if (event.target === sheet) shut(); };
+    document.addEventListener("keydown", onKey);
+    panel.append(el("div", { class: "sheet-grip" }), el("h2", {}, "Light or dark"),
+      el("p", { class: "muted", style: "margin:4px 0 0" }, "Auto follows your phone. Your choice is saved on this device."), row, done);
+    sheet.append(panel);
+    document.body.style.overflow = "hidden";
+    document.body.append(sheet);
+    done.focus();
+  }
+  document.getElementById("look").onclick = openLook;
 
   // What makes a One of a kind title special, under the name of its style.
   function special(title) {

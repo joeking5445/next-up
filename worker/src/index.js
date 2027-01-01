@@ -275,15 +275,22 @@ function loginPage(error = "") {
   return html(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Next Up: sign in</title>
+<script>
+  // Same light or dark choice as the app (see applyLook in index.html).
+  let look = "auto";
+  try { look = localStorage.getItem("look") || "auto"; } catch {}
+  const dark = look === "dark" || (look !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.look = dark ? "dark" : "light";
+</script>
 <style>
-  :root { --bg: #fafaf9; --card: #fff; --text: #1c1917; --muted: #78716c; --line: #e7e5e4; --accent: #2563eb; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #1c1917; --card: #292524; --text: #f5f5f4; --muted: #a8a29e; --line: #44403c; --accent: #60a5fa; } }
+  :root { --bg: #eeecea; --card: #fff; --text: #1c1917; --muted: #635d58; --line: #dedad7; --accent: #1d5bdb; --on-accent: #fff; --error: #b91c1c; color-scheme: light; }
+  :root[data-look="dark"] { --bg: #131110; --card: #211e1c; --text: #f5f5f4; --muted: #b0a9a4; --line: #3d3835; --accent: #7ab0fb; --on-accent: #10213d; --error: #fca5a5; color-scheme: dark; }
   body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
   form { max-width: 360px; margin: 15vh auto 0; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
   h1 { font-size: 22px; margin: 0 0 4px; } p { color: var(--muted); margin: 0 0 16px; }
   input { width: 100%; box-sizing: border-box; padding: 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
-  button { width: 100%; margin-top: 12px; padding: 12px; font-size: 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; }
-  .error { color: #dc2626; }
+  button { width: 100%; margin-top: 12px; padding: 12px; font-size: 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); }
+  .error { color: var(--error); }
 </style></head>
 <body><form method="post" action="/login">
   <h1>Next Up</h1><p>What to watch next.</p>${message}

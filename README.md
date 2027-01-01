@@ -113,6 +113,8 @@ The app opens on **For you**: the top 10 titles on your services, each with a re
 | **My list** | What you saved for later |
 | **My taste** | Your taste web, what Next Up has learned about you, and **Rate titles** |
 
+The sun or moon at the top of each page switches between light and dark. **Auto** follows your phone. The choice is saved on that device only.
+
 To see the ranking with the math shown, in the terminal:
 
 ```bash
