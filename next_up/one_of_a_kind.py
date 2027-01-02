@@ -88,7 +88,7 @@ TITLES = [
     ("craft", "movie", "Victoria", 2015, "A night out in Berlin turns into a bank robbery, all in one real take of more than two hours."),
     ("craft", "tv", "Adolescence", 2025, "Each episode is one unbroken take, so there's never a cut to let you look away."),
     ("craft", "movie", "Flow", 2024, "A cat and a boatful of animals cross a flooded world without a single word."),
-    ("craft", "movie", "Hundreds of Beavers", 2022, "A fur trapper against people in beaver suits, in a black and white film built like a live cartoon."),
+    ("craft", "movie", "Hundreds of Beavers", 2024, "A fur trapper against people in beaver suits, in a black and white film built like a live cartoon."),
     ("craft", "tv", "Undone", 2019, "Real actors, painted over, so time can bend in the middle of a scene."),
     ("craft", "movie", "Koyaanisqatsi", 1982, "No story and no dialogue, only the world speeding up to Philip Glass's music."),
     ("craft", "movie", "Searching", 2018, "A father looks for his missing daughter, and the whole film happens on screens."),
