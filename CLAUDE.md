@@ -21,4 +21,4 @@ This repo is built by Claude with Joe as product owner and reviewer. Joe is a pr
 - Never commit API keys, passwords or tokens. Keys come from environment variables or secrets.
 - Never use em dashes or en dashes in any file, comment, commit message or pull request text. Use a period, comma, colon or parentheses.
 - No personal or family details in this public repo. The second viewer is described only as "a second viewer."
-- No content from Joe's work or job search.
+- No content from Joe's work or other personal projects.
